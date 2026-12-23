@@ -3,482 +3,424 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>سجل الحضور والإجازات والإضافي</title>
-  <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#0f766e" />
+  <title>سجل الحضور والإضافي — سحابي</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
-      --bg: #f4f7f6;
-      --card: #ffffff;
-      --text: #0f172a;
-      --muted: #64748b;
-      --primary: #0f766e;
-      --primary-dark: #115e59;
-      --border: #e2e8f0;
-      --present: #dcfce7;
-      --present-t: #166534;
-      --absent: #fee2e2;
-      --absent-t: #991b1b;
-      --leave: #fef3c7;
-      --leave-t: #92400e;
-      --late: #e0f2fe;
-      --late-t: #075985;
-      --weekend: #fff7ed;
-      --weekend-t: #9a3412;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #0b1220;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --accent-2: #3b82f6;
+      --danger: #ef4444;
+      --border: #334155;
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding: 14px; }
-    .container { max-width: 1040px; margin: 0 auto; }
-    header {
-      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
-      color: #fff;
-      padding: 18px;
-      border-radius: 14px;
-      margin-bottom: 14px;
-    }
-    header h1 { margin: 0 0 4px; font-size: 1.35rem; }
-    header p { margin: 0; opacity: 0.9; font-size: 0.9rem; }
-    .stats {
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-    .stat {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
-      text-align: center;
-    }
-    .stat .num { font-size: 1.3rem; font-weight: 700; color: var(--primary); }
-    .stat .lbl { font-size: 0.78rem; color: var(--muted); }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px;
-      margin-bottom: 14px;
-    }
-    .card h2 { margin: 0 0 12px; font-size: 1.05rem; }
-    .row { display: flex; flex-wrap: wrap; gap: 8px; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
+    .container { max-width: 1120px; margin: 0 auto; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+    .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+    .flex { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+    h1, h2, h3 { margin: 0 0 12px; }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; }
     input, select, button {
-      padding: 10px 12px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      font-size: 0.95rem;
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--card-2); color: var(--text); font-size: 14px;
     }
-    input, select { flex: 1; min-width: 135px; background: #fff; color: var(--text); }
-    button {
-      background: var(--primary);
-      color: #fff;
-      border: none;
-      cursor: pointer;
-      font-weight: 600;
-    }
-    button:hover { background: var(--primary-dark); }
-    button.secondary { background: #334155; }
-    button.danger { background: #b91c1c; padding: 6px 10px; font-size: 0.82rem; }
+    button { cursor: pointer; font-weight: 600; width: auto; }
+    button.primary { background: var(--accent); color: #052e16; border: none; }
+    button.secondary { background: var(--accent-2); color: #fff; border: none; }
+    button.danger { background: var(--danger); color: #fff; border: none; }
+    button.ghost { background: transparent; border: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
     .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; min-width: 820px; }
-    th, td { padding: 10px; border-bottom: 1px solid var(--border); text-align: right; font-size: 0.9rem; }
-    th { background: #f8fafc; color: var(--muted); font-weight: 700; }
-    .badge {
-      display: inline-block;
-      padding: 3px 9px;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      font-weight: 700;
-    }
-    .b-present { background: var(--present); color: var(--present-t); }
-    .b-absent { background: var(--absent); color: var(--absent-t); }
-    .b-leave { background: var(--leave); color: var(--leave-t); }
-    .b-late { background: var(--late); color: var(--late-t); }
-    .b-weekend { background: var(--weekend); color: var(--weekend-t); margin-right: 4px; }
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-    .note { font-size: 0.84rem; color: var(--muted); margin-top: 8px; }
-    .alert-weekend {
-      background: var(--weekend);
-      color: var(--weekend-t);
-      border: 1px solid #fed7aa;
-      border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 0.88rem;
-      margin-bottom: 10px;
-      display: none;
-    }
-    .code-tag {
-      background: #f1f5f9;
-      border: 1px solid var(--border);
-      padding: 2px 7px;
-      border-radius: 6px;
-      font-weight: 700;
-      font-size: 0.82rem;
-    }
-    @media (max-width: 720px) {
-      .stats { grid-template-columns: repeat(2, 1fr); }
-    }
+    .badge { padding: 4px 8px; border-radius: 999px; font-size: 12px; background: #0f172a; border: 1px solid var(--border); }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+    .stat { background: var(--card-2); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    .stat .val { font-size: 22px; font-weight: 700; margin-top: 6px; }
+    .msg { padding: 10px 14px; border-radius: 10px; margin-bottom: 12px; font-size: 14px; display: none; }
+    .msg.ok { display: block; background: rgba(16, 185, 129, 0.15); border: 1px solid var(--accent); color: #a7f3d0; }
+    .msg.err { display: block; background: rgba(239, 68, 68, 0.15); border: 1px solid var(--danger); color: #fecaca; }
+    .hidden { display: none !important; }
+    .auth-box { max-width: 420px; margin: 48px auto; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+    .tabs button { flex: 1; }
   </style>
 </head>
 <body>
   <div class="container">
-    <header>
-      <h1>سجل الحضور والإجازات والإضافي</h1>
-      <p>ملف الموظف (الاسم، المسمى الوظيفي، الكود، الإدارة) + معامل إضافي 1.35x على كل الساعات</p>
-    </header>
+    <div id="msgBox" class="msg"></div>
 
-    <div class="stats">
-      <div class="stat"><div class="num" id="cPresent">0</div><div class="lbl">حضور اليوم</div></div>
-      <div class="stat"><div class="num" id="cLate">0</div><div class="lbl">تأخير اليوم</div></div>
-      <div class="stat"><div class="num" id="cLeave">0</div><div class="lbl">إجازة اليوم</div></div>
-      <div class="stat"><div class="num" id="cAbsent">0</div><div class="lbl">غياب اليوم</div></div>
-      <div class="stat"><div class="num" id="cOvertimeWeighted">0</div><div class="lbl">إضافي مكافئ اليوم (س)</div></div>
+    <!-- شاشة تسجيل الدخول / إنشاء حساب -->
+    <div id="authSection" class="card auth-box">
+      <h2>الدخول إلى النظام السحابي</h2>
+      <p style="color:var(--muted); font-size:13px; margin-top:0;">سجّل بإيميلك وكلمة المرور لحفظ ومزامنة سجلات الموظفين والإضافي.</p>
+      <div class="tabs">
+        <button id="tabLogin" class="primary" type="button">تسجيل دخول</button>
+        <button id="tabSignup" class="ghost" type="button">حساب جديد</button>
+      </div>
+      <form id="authForm">
+        <div style="margin-bottom:12px;">
+          <label for="authEmail">البريد الإلكتروني</label>
+          <input id="authEmail" type="email" required placeholder="name@example.com" />
+        </div>
+        <div style="margin-bottom:14px;">
+          <label for="authPassword">كلمة المرور</label>
+          <input id="authPassword" type="password" required minlength="6" placeholder="••••••••" />
+        </div>
+        <button id="authSubmit" class="primary" type="submit" style="width:100%;">دخول</button>
+      </form>
     </div>
 
-    <div class="card">
-      <h2>ملف الموظف (إضافة موظف)</h2>
-      <div class="row">
-        <input type="text" id="empCode" placeholder="كود الموظف (مثال: 101)" />
-        <input type="text" id="empName" placeholder="الاسم الكامل" />
-        <input type="text" id="empTitle" placeholder="المسمى الوظيفي" />
-        <input type="text" id="empDept" placeholder="الإدارة / القسم" />
-        <button type="button" onclick="addEmployee()">إضافة للملف</button>
+    <!-- التطبيق الرئيسي -->
+    <div id="appSection" class="hidden">
+      <div class="card flex">
+        <div>
+          <h1 style="margin:0;">سجل الحضور والإضافي (×1.35)</h1>
+          <div id="userBadge" style="color:var(--muted); font-size:13px; margin-top:4px;"></div>
+        </div>
+        <div class="flex">
+          <button id="btnRefresh" class="ghost" type="button">مزامنة الآن</button>
+          <button id="btnExportCsv" class="secondary" type="button">تصدير CSV</button>
+          <button id="btnExportJson" class="ghost" type="button">تصدير JSON</button>
+          <button id="btnLogout" class="danger" type="button">خروج</button>
+        </div>
       </div>
-    </div>
 
-    <div class="card">
-      <h2>تسجيل حالة وإضافي</h2>
-      <div class="alert-weekend" id="weekendAlert">
-        هذا التاريخ يوافق عطلة نهاية أسبوع (جمعة/سبت) — يُحسب الإضافي أيضاً بمعامل <strong>1.35</strong> كباقي الأيام.
+      <div class="card stats" id="statsBox">
+        <div class="stat"><div class="badge">إجمالي الموظفين</div><div class="val" id="statEmployees">0</div></div>
+        <div class="stat"><div class="badge">إجمالي السجلات</div><div class="val" id="statRecords">0</div></div>
+        <div class="stat"><div class="badge">ساعات الإضافي الفعلية</div><div class="val" id="statOtRaw">0.00</div></div>
+        <div class="stat"><div class="badge">الإضافي الموزون (×1.35)</div><div class="val" id="statOtWeighted">0.00</div></div>
       </div>
-      <div class="row">
-        <input type="date" id="recordDate" onchange="updateWeekendAlert()" />
-        <select id="empSelect"></select>
-        <select id="statusSelect">
-          <option value="present">حضور</option>
-          <option value="late">تأخير</option>
-          <option value="leave">إجازة</option>
-          <option value="absent">غياب</option>
-        </select>
-        <input type="number" id="overtimeHours" step="0.5" min="0" placeholder="ساعات إضافي فعلية" />
-        <input type="text" id="recordNote" placeholder="ملاحظة (اختياري)" />
-        <button type="button" onclick="addRecord()">حفظ السجل</button>
-      </div>
-    </div>
 
-    <div class="card">
-      <h2>سجل الحركات</h2>
-      <div class="row" style="margin-bottom: 10px;">
-        <input type="date" id="filterDate" onchange="renderRecords()" />
-        <input type="text" id="filterDept" placeholder="فلترة بالإدارة أو الكود أو الاسم" oninput="renderRecords()" />
-        <button type="button" class="secondary" onclick="clearFilter()">عرض الكل</button>
+      <!-- إضافة موظف -->
+      <div class="card">
+        <h3>إضافة / تحديث ملف موظف</h3>
+        <form id="empForm" class="row">
+          <div>
+            <label for="empCode">الكود الوظيفي</label>
+            <input id="empCode" placeholder="EMP-101" />
+          </div>
+          <div>
+            <label for="empName">الاسم الكامل *</label>
+            <input id="empName" required placeholder="مثال: أحمد محمود" />
+          </div>
+          <div>
+            <label for="empTitle">المسمى الوظيفي</label>
+            <input id="empTitle" placeholder="محاسب / فني" />
+          </div>
+          <div>
+            <label for="empDept">الإدارة</label>
+            <input id="empDept" placeholder="العمليات / المالية" />
+          </div>
+          <div style="display:flex; align-items:flex-end;">
+            <button class="primary" type="submit" style="width:100%;">حفظ الموظف</button>
+          </div>
+        </form>
       </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>التاريخ</th>
-              <th>الكود</th>
-              <th>الاسم</th>
-              <th>المسمى الوظيفي</th>
-              <th>الإدارة</th>
-              <th>الحالة</th>
-              <th>فعلي (س)</th>
-              <th>مكافئ ×1.35</th>
-              <th>ملاحظة</th>
-              <th>إجراء</th>
-            </tr>
-          </thead>
-          <tbody id="recordsBody"></tbody>
-        </table>
-      </div>
-      <div class="actions">
-        <button type="button" onclick="exportCSV()">تصدير CSV</button>
-        <button type="button" class="secondary" onclick="exportJSON()">نسخة احتياطية JSON</button>
-        <button type="button" class="secondary" onclick="document.getElementById('importFile').click()">استعادة JSON</button>
-        <input type="file" id="importFile" accept=".json" style="display:none" onchange="importJSON(event)" />
-      </div>
-      <div class="note">البيانات محفوظة في متصفح هذا الجهاز (localStorage). كل ساعة إضافي تُضرب تلقائياً في 1.35.</div>
-    </div>
 
-    <div class="card">
-      <h2>ملف الموظفين</h2>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>الكود</th>
-              <th>الاسم</th>
-              <th>المسمى الوظيفي</th>
-              <th>الإدارة</th>
-              <th>إجراء</th>
-            </tr>
-          </thead>
-          <tbody id="empBody"></tbody>
-        </table>
+      <!-- إضافة سجل حضور وإضافي -->
+      <div class="card">
+        <h3>تسجيل حضور وإضافي</h3>
+        <form id="recForm" class="row">
+          <div>
+            <label for="recEmployee">الموظف *</label>
+            <select id="recEmployee" required></select>
+          </div>
+          <div>
+            <label for="recDate">التاريخ *</label>
+            <input id="recDate" type="date" required />
+          </div>
+          <div>
+            <label for="recStatus">الحالة</label>
+            <select id="recStatus">
+              <option value="present">حاضر</option>
+              <option value="late">متأخر</option>
+              <option value="leave">إجازة</option>
+              <option value="absent">غائب</option>
+            </select>
+          </div>
+          <div>
+            <label for="recOvertime">ساعات الإضافي</label>
+            <input id="recOvertime" type="number" step="0.25" min="0" value="0" />
+          </div>
+          <div>
+            <label for="recRate">معامل الإضافي</label>
+            <input id="recRate" type="number" step="0.01" min="0" value="1.35" />
+          </div>
+          <div>
+            <label for="recWeekend">عطلة نهاية أسبوع؟</label>
+            <select id="recWeekend">
+              <option value="false">لا</option>
+              <option value="true">نعم</option>
+            </select>
+          </div>
+          <div>
+            <label for="recNote">ملاحظات</label>
+            <input id="recNote" placeholder="اختياري" />
+          </div>
+          <div style="display:flex; align-items:flex-end;">
+            <button class="secondary" type="submit" style="width:100%;">إضافة السجل</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- البحث والفلترة -->
+      <div class="card">
+        <div class="flex" style="margin-bottom:12px;">
+          <h3 style="margin:0;">السجلات المجمّعة</h3>
+          <div class="flex" style="gap:8px;">
+            <input id="searchInput" placeholder="بحث بالكود أو الاسم أو الإدارة..." style="min-width:240px;" />
+            <select id="deptFilter" style="min-width:160px;">
+              <option value="">كل الإدارات</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>التاريخ</th>
+                <th>الكود</th>
+                <th>الاسم</th>
+                <th>المسمى</th>
+                <th>الإدارة</th>
+                <th>الحالة</th>
+                <th>إضافي</th>
+                <th>المعامل</th>
+                <th>الموزون</th>
+                <th>عطلة</th>
+                <th>ملاحظات</th>
+                <th>حذف</th>
+              </tr>
+            </thead>
+            <tbody id="recordsTbody"></tbody>
+          </table>
+        </div>
       </div>
     </div>
   </div>
 
   <script>
-    const KEY_EMP = "att_employees_v2";
-    const KEY_REC = "att_records_v2";
-    const OVERTIME_RATE = 1.35;
+    const SUPABASE_URL = "https://ignmytkzunygbyeijxzst.supabase.co";
+    const SUPABASE_KEY = "Sb_publishable_pYo4o3zdl1xIYGyRANkR9w_dGka6YLw";
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    const STATUS_LABELS = {
-      present: "حضور",
-      late: "تأخير",
+    let authMode = "login";
+    let currentUser = null;
+    let employees = [];
+    let records = [];
+
+    const $ = (id) => document.getElementById(id);
+
+    function showMsg(text, type = "ok") {
+      const box = $("msgBox");
+      box.textContent = text;
+      box.className = `msg ${type}`;
+      clearTimeout(box._t);
+      box._t = setTimeout(() => { box.className = "msg"; }, 4500);
+    }
+
+    const statusLabels = {
+      present: "حاضر",
+      late: "متأخر",
       leave: "إجازة",
-      absent: "غياب"
+      absent: "غائب"
     };
 
-    const load = (k, d) => {
-      try { return JSON.parse(localStorage.getItem(k)) ?? d; }
-      catch { return d; }
+    // Auth Tabs
+    $("tabLogin").onclick = () => {
+      authMode = "login";
+      $("tabLogin").className = "primary";
+      $("tabSignup").className = "ghost";
+      $("authSubmit").textContent = "دخول";
     };
-    const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+    $("tabSignup").onclick = () => {
+      authMode = "signup";
+      $("tabSignup").className = "primary";
+      $("tabLogin").className = "ghost";
+      $("authSubmit").textContent = "إنشاء حساب";
+    };
 
-    let employees = load(KEY_EMP, []);
-    let records = load(KEY_REC, []);
-
-    const todayStr = () => new Date().toISOString().slice(0, 10);
-
-    function isWeekendDate(dateStr) {
-      if (!dateStr) return false;
-      const [y, m, d] = dateStr.split("-").map(Number);
-      const day = new Date(y, m - 1, d).getDay();
-      return day === 5 || day === 6;
-    }
-
-    function updateWeekendAlert() {
-      const date = document.getElementById("recordDate").value;
-      document.getElementById("weekendAlert").style.display = isWeekendDate(date) ? "block" : "none";
-    }
-
-    function initDates() {
-      const t = todayStr();
-      document.getElementById("recordDate").value = t;
-      document.getElementById("filterDate").value = t;
-      updateWeekendAlert();
-    }
-
-    function addEmployee() {
-      const codeEl = document.getElementById("empCode");
-      const nameEl = document.getElementById("empName");
-      const titleEl = document.getElementById("empTitle");
-      const deptEl = document.getElementById("empDept");
-
-      const code = codeEl.value.trim();
-      const name = nameEl.value.trim();
-      const title = titleEl.value.trim();
-      const dept = deptEl.value.trim();
-
-      if (!name) return alert("اكتب اسم الموظف أولاً.");
-      if (code && employees.some(e => (e.code || "").toLowerCase() === code.toLowerCase())) {
-        return alert("هذا الكود مسجل بالفعل لموظف آخر.");
-      }
-
-      employees.push({
-        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
-        code: code || "-",
-        name,
-        title: title || "-",
-        dept: dept || "-"
-      });
-
-      save(KEY_EMP, employees);
-      codeEl.value = "";
-      nameEl.value = "";
-      titleEl.value = "";
-      deptEl.value = "";
-      renderAll();
-    }
-
-    function deleteEmployee(id) {
-      if (!confirm("حذف الموظف من الملف؟")) return;
-      employees = employees.filter(e => e.id !== id);
-      save(KEY_EMP, employees);
-      renderAll();
-    }
-
-    function addRecord() {
-      const date = document.getElementById("recordDate").value;
-      const empId = document.getElementById("empSelect").value;
-      const status = document.getElementById("statusSelect").value;
-      const overtime = Math.max(0, parseFloat(document.getElementById("overtimeHours").value) || 0);
-      const note = document.getElementById("recordNote").value.trim();
-
-      if (!date || !empId) return alert("أضف موظفاً في الملف أولاً واختر التاريخ.");
-      const emp = employees.find(e => e.id === empId);
-      const weekend = isWeekendDate(date);
-      const overtimeWeighted = Number((overtime * OVERTIME_RATE).toFixed(2));
-
-      records.unshift({
-        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
-        date,
-        empId,
-        empCode: emp ? emp.code : "-",
-        empName: emp ? emp.name : "محذوف",
-        empTitle: emp ? emp.title : "-",
-        empDept: emp ? emp.dept : "-",
-        status,
-        overtime,
-        rate: OVERTIME_RATE,
-        overtimeWeighted,
-        isWeekend: weekend,
-        note
-      });
-
-      save(KEY_REC, records);
-      document.getElementById("overtimeHours").value = "";
-      document.getElementById("recordNote").value = "";
-      renderAll();
-    }
-
-    function deleteRecord(id) {
-      records = records.filter(r => r.id !== id);
-      save(KEY_REC, records);
-      renderAll();
-    }
-
-    function clearFilter() {
-      document.getElementById("filterDate").value = "";
-      document.getElementById("filterDept").value = "";
-      renderRecords();
-    }
-
-    function fmtNum(n) {
-      const num = Number(n) || 0;
-      return Number.isInteger(num) ? String(num) : num.toFixed(2).replace(/\.?0+$/, "");
-    }
-
-    function calcWeighted(r) {
-      const actual = parseFloat(r.overtime) || 0;
-      return Number((actual * OVERTIME_RATE).toFixed(2));
-    }
-
-    function renderStats() {
-      const t = todayStr();
-      const todayRecs = records.filter(r => r.date === t);
-      document.getElementById("cPresent").textContent = todayRecs.filter(r => r.status === "present").length;
-      document.getElementById("cLate").textContent = todayRecs.filter(r => r.status === "late").length;
-      document.getElementById("cLeave").textContent = todayRecs.filter(r => r.status === "leave").length;
-      document.getElementById("cAbsent").textContent = todayRecs.filter(r => r.status === "absent").length;
-      const weightedSum = todayRecs.reduce((acc, r) => acc + calcWeighted(r), 0);
-      document.getElementById("cOvertimeWeighted").textContent = fmtNum(weightedSum);
-    }
-
-    function renderEmployees() {
-      const sel = document.getElementById("empSelect");
-      sel.innerHTML = employees.length
-        ? employees.map(e => `<option value="${e.id}">${esc(e.code)} - ${esc(e.name)} - ${esc(e.title)} - ${esc(e.dept)}</option>`).join("")
-        : `<option value="">لا يوجد موظفون في الملف</option>`;
-
-      const body = document.getElementById("empBody");
-      body.innerHTML = employees.length
-        ? employees.map(e => `
-            <tr>
-              <td><span class="code-tag">${esc(e.code || "-")}</span></td>
-              <td>${esc(e.name)}</td>
-              <td>${esc(e.title || "-")}</td>
-              <td>${esc(e.dept || "-")}</td>
-              <td><button class="danger" onclick="deleteEmployee('${e.id}')">حذف</button></td>
-            </tr>
-          `).join("")
-        : `<tr><td colspan="5" style="text-align:center;color:#64748b">أضف موظفين في الملف للبدء</td></tr>`;
-    }
-
-    function renderRecords() {
-      const filterDate = document.getElementById("filterDate").value;
-      const query = (document.getElementById("filterDept").value || "").trim().toLowerCase();
-
-      const list = records.filter(r => {
-        if (filterDate && r.date !== filterDate) return false;
-        if (!query) return true;
-        const hay = `${r.empCode || ""} ${r.empName || ""} ${r.empTitle || ""} ${r.empDept || ""}`.toLowerCase();
-        return hay.includes(query);
-      });
-
-      const body = document.getElementById("recordsBody");
-      body.innerHTML = list.length
-        ? list.map(r => {
-            const weekend = r.isWeekend ?? isWeekendDate(r.date);
-            const actual = parseFloat(r.overtime) || 0;
-            const weighted = calcWeighted(r);
-            return `
-              <tr>
-                <td>${esc(r.date)}${weekend ? `<span class="badge b-weekend">عطلة</span>` : ""}</td>
-                <td><span class="code-tag">${esc(r.empCode || "-")}</span></td>
-                <td>${esc(r.empName)}</td>
-                <td>${esc(r.empTitle || "-")}</td>
-                <td>${esc(r.empDept || "-")}</td>
-                <td><span class="badge b-${r.status}">${STATUS_LABELS[r.status] || r.status}</span></td>
-                <td>${fmtNum(actual)}</td>
-                <td>${fmtNum(weighted)}</td>
-                <td>${esc(r.note || "-")}</td>
-                <td><button class="danger" onclick="deleteRecord('${r.id}')">حذف</button></td>
-              </tr>
-            `;
-          }).join("")
-        : `<tr><td colspan="10" style="text-align:center;color:#64748b">لا توجد سجلات مطابقة</td></tr>`;
-    }
-
-    function renderAll() {
-      renderStats();
-      renderEmployees();
-      renderRecords();
-    }
-
-    function exportCSV() {
-      const rows = [[
-        "التاريخ", "عطلة نهاية أسبوع", "الكود", "الاسم", "المسمى الوظيفي", "الإدارة",
-        "الحالة", "إضافي فعلي (س)", "المعامل", "إضافي مكافئ (س)", "ملاحظة"
-      ]];
-      records.forEach(r => {
-        const weekend = r.isWeekend ?? isWeekendDate(r.date);
-        const actual = parseFloat(r.overtime) || 0;
-        const weighted = calcWeighted(r);
-        rows.push([
-          r.date,
-          weekend ? "نعم" : "لا",
-          r.empCode || "-",
-          r.empName,
-          r.empTitle || "-",
-          r.empDept || "-",
-          STATUS_LABELS[r.status] || r.status,
-          actual,
-          OVERTIME_RATE,
-          weighted,
-          r.note || ""
-        ]);
-      });
-      const csv = "\uFEFF" + rows.map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
-      downloadFile(csv, "attendance.csv", "text/csv;charset=utf-8;");
-    }
-
-    function exportJSON() {
-      const data = JSON.stringify({ employees, records }, null, 2);
-      downloadFile(data, "attendance-backup.json", "application/json");
-    }
-
-    function importJSON(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(reader.result);
-          if (Array.isArray(parsed.employees)) { employees = parsed.employees; save(KEY_EMP, employees); }
-          if (Array.isArray(parsed.records)) { records = parsed.records; save(KEY_REC, records); }
-          renderAll();
-          alert("تمت الاستعادة بنجاح.");
-        } catch {
-          alert("ملف JSON غير صالح.");
+    $("authForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const email = $("authEmail").value.trim();
+      const password = $("authPassword").value;
+      try {
+        if (authMode === "login") {
+          const { error } = await sb.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          showMsg("تم تسجيل الدخول بنجاح");
+        } else {
+          const { error } = await sb.auth.signUp({ email, password });
+          if (error) throw error;
+          showMsg("تم إنشاء الحساب. لو تفعيل الإيميل مفعّل راجع بريدك لتأكيد الحساب.");
         }
+      } catch (err) {
+        showMsg(err.message || "حدث خطأ أثناء المصادقة", "err");
+      }
+    };
+
+    $("btnLogout").onclick = async () => {
+      await sb.auth.signOut();
+    };
+
+    $("btnRefresh").onclick = () => syncAll();
+
+    // Employees
+    $("empForm").onsubmit = async (e) => {
+      e.preventDefault();
+      if (!currentUser) return;
+      const payload = {
+        user_id: currentUser.id,
+        code: $("empCode").value.trim() || "-",
+        name: $("empName").value.trim(),
+        title: $("empTitle").value.trim() || "-",
+        dept: $("empDept").value.trim() || "-"
       };
-      reader.readAsText(file);
-      e.target.value = "";
+      const { error } = await sb.from("employees").insert(payload);
+      if (error) return showMsg(error.message, "err");
+      e.target.reset();
+      showMsg("تم حفظ الموظف في السحابة");
+      await syncAll();
+    };
+
+    // Records
+    $("recForm").onsubmit = async (e) => {
+      e.preventDefault();
+      if (!currentUser) return;
+      const employee_id = $("recEmployee").value;
+      if (!employee_id) return showMsg("أضف موظفاً أولاً", "err");
+
+      const overtime = parseFloat($("recOvertime").value || "0");
+      const rate = parseFloat($("recRate").value || "1.35");
+      const overtime_weighted = Number((overtime * rate).toFixed(2));
+
+      const payload = {
+        user_id: currentUser.id,
+        employee_id,
+        record_date: $("recDate").value,
+        status: $("recStatus").value,
+        overtime,
+        rate,
+        overtime_weighted,
+        is_weekend: $("recWeekend").value === "true",
+        note: $("recNote").value.trim()
+      };
+      const { error } = await sb.from("records").insert(payload);
+      if (error) return showMsg(error.message, "err");
+      $("recOvertime").value = "0";
+      $("recNote").value = "";
+      showMsg("تم تسجيل الحضور والإضافي");
+      await syncAll();
+    };
+
+    async function deleteRecord(id) {
+      const { error } = await sb.from("records").delete().eq("id", id);
+      if (error) return showMsg(error.message, "err");
+      showMsg("تم حذف السجل");
+      await syncAll();
     }
+    window.deleteRecord = deleteRecord;
+
+    async function syncAll() {
+      if (!currentUser) return;
+      const [empRes, recRes] = await Promise.all([
+        sb.from("employees").select("*").order("created_at", { ascending: false }),
+        sb.from("records").select("*").order("record_date", { ascending: false })
+      ]);
+      if (empRes.error) return showMsg(empRes.error.message, "err");
+      if (recRes.error) return showMsg(recRes.error.message, "err");
+      employees = empRes.data || [];
+      records = recRes.data || [];
+      renderSelectors();
+      renderTable();
+    }
+
+    function renderSelectors() {
+      const sel = $("recEmployee");
+      const prev = sel.value;
+      sel.innerHTML = employees.map(emp =>
+        `<option value="${emp.id}">${emp.code} — ${emp.name} (${emp.dept})</option>`
+      ).join("");
+      if (prev && employees.some(e => e.id === prev)) sel.value = prev;
+
+      const deptSel = $("deptFilter");
+      const prevDept = deptSel.value;
+      const depts = [...new Set(employees.map(e => e.dept).filter(d => d && d !== "-"))];
+      deptSel.innerHTML = `<option value="">كل الإدارات</option>` +
+        depts.map(d => `<option value="${d}">${d}</option>`).join("");
+      if (depts.includes(prevDept)) deptSel.value = prevDept;
+    }
+
+    function getJoinedRows() {
+      const map = new Map(employees.map(e => [e.id, e]));
+      const q = $("searchInput").value.trim().toLowerCase();
+      const dept = $("deptFilter").value;
+
+      return records
+        .map(r => {
+          const emp = map.get(r.employee_id) || { code: "-", name: "محذوف", title: "-", dept: "-" };
+          return { ...r, code: emp.code, name: emp.name, title: emp.title, dept: emp.dept };
+        })
+        .filter(row => {
+          if (dept && row.dept !== dept) return false;
+          if (!q) return true;
+          return [row.code, row.name, row.title, row.dept, row.note, row.record_date]
+            .some(v => String(v || "").toLowerCase().includes(q));
+        });
+    }
+
+    function renderTable() {
+      const rows = getJoinedRows();
+      const otRaw = rows.reduce((s, r) => s + Number(r.overtime || 0), 0);
+      const otWeighted = rows.reduce((s, r) => s + Number(r.overtime_weighted || 0), 0);
+
+      $("statEmployees").textContent = employees.length;
+      $("statRecords").textContent = rows.length;
+      $("statOtRaw").textContent = otRaw.toFixed(2);
+      $("statOtWeighted").textContent = otWeighted.toFixed(2);
+
+      $("recordsTbody").innerHTML = rows.map(r => `
+        <tr>
+          <td>${r.record_date}</td>
+          <td>${r.code}</td>
+          <td>${r.name}</td>
+          <td>${r.title}</td>
+          <td>${r.dept}</td>
+          <td><span class="badge">${statusLabels[r.status] || r.status}</span></td>
+          <td>${Number(r.overtime || 0).toFixed(2)}</td>
+          <td>${Number(r.rate || 1.35).toFixed(2)}</td>
+          <td><strong>${Number(r.overtime_weighted || 0).toFixed(2)}</strong></td>
+          <td>${r.is_weekend ? "نعم" : "لا"}</td>
+          <td>${r.note || ""}</td>
+          <td><button class="danger" style="padding:5px 9px;" onclick="deleteRecord('${r.id}')">حذف</button></td>
+        </tr>
+      `).join("");
+    }
+
+    $("searchInput").oninput = renderTable;
+    $("deptFilter").onchange = renderTable;
+
+    // Export CSV & JSON
+    $("btnExportCsv").onclick = () => {
+      const rows = getJoinedRows();
+      const headers = ["record_date","code","name","title","dept","status","overtime","rate","overtime_weighted","is_weekend","note"];
+      const csv = [
+        headers.join(","),
+        ...rows.map(r => headers.map(h => `"${String(r[h] ?? "").replace(/"/g, '""')}"`).join(","))
+      ].join("\n");
+      downloadFile("\uFEFF" + csv, "attendance-records.csv", "text/csv;charset=utf-8;");
+    };
+
+    $("btnExportJson").onclick = () => {
+      const payload = JSON.stringify({ exported_at: new Date().toISOString(), employees, records }, null, 2);
+      downloadFile(payload, "attendance-backup.json", "application/json");
+    };
 
     function downloadFile(content, filename, type) {
       const blob = new Blob([content], { type });
@@ -490,12 +432,21 @@
       URL.revokeObjectURL(url);
     }
 
-    function esc(s) {
-      return String(s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-    }
+    // Init Date & Auth Listener
+    $("recDate").valueAsDate = new Date();
 
-    initDates();
-    renderAll();
+    sb.auth.onAuthStateChange(async (_event, session) => {
+      currentUser = session?.user || null;
+      if (currentUser) {
+        $("authSection").classList.add("hidden");
+        $("appSection").classList.remove("hidden");
+        $("userBadge").textContent = `مسجل باسم: ${currentUser.email}`;
+        await syncAll();
+      } else {
+        $("appSection").classList.add("hidden");
+        $("authSection").classList.remove("hidden");
+      }
+    });
   </script>
 </body>
 </html>
