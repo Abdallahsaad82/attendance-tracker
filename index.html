@@ -207,7 +207,7 @@
 
   <script>
     const SUPABASE_URL = "https://ignmytkzunygbyeijxzst.supabase.co";
-    const SUPABASE_KEY = "Sb_publishable_pYo4o3zdl1xIYGyRANkR9w_dGka6YLw";
+    const SUPABASE_KEY = "sb_publishable_pYo4o3zdl1xIYGyRANkR9w_dGka6YLw";
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
     let authMode = "login";
@@ -232,7 +232,6 @@
       absent: "غائب"
     };
 
-    // Auth Tabs
     $("tabLogin").onclick = () => {
       authMode = "login";
       $("tabLogin").className = "primary";
@@ -271,7 +270,6 @@
 
     $("btnRefresh").onclick = () => syncAll();
 
-    // Employees
     $("empForm").onsubmit = async (e) => {
       e.preventDefault();
       if (!currentUser) return;
@@ -289,7 +287,6 @@
       await syncAll();
     };
 
-    // Records
     $("recForm").onsubmit = async (e) => {
       e.preventDefault();
       if (!currentUser) return;
@@ -406,7 +403,6 @@
     $("searchInput").oninput = renderTable;
     $("deptFilter").onchange = renderTable;
 
-    // Export CSV & JSON
     $("btnExportCsv").onclick = () => {
       const rows = getJoinedRows();
       const headers = ["record_date","code","name","title","dept","status","overtime","rate","overtime_weighted","is_weekend","note"];
@@ -427,26 +423,4 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = filename;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-
-    // Init Date & Auth Listener
-    $("recDate").valueAsDate = new Date();
-
-    sb.auth.onAuthStateChange(async (_event, session) => {
-      currentUser = session?.user || null;
-      if (currentUser) {
-        $("authSection").classList.add("hidden");
-        $("appSection").classList.remove("hidden");
-        $("userBadge").textContent = `مسجل باسم: ${currentUser.email}`;
-        await syncAll();
-      } else {
-        $("appSection").classList.add("hidden");
-        $("authSection").classList.remove("hidden");
-      }
-    });
-  </script>
-</body>
-</html>
+      
