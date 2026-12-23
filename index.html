@@ -28,7 +28,7 @@
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); padding: 14px; }
-    .container { max-width: 960px; margin: 0 auto; }
+    .container { max-width: 1040px; margin: 0 auto; }
     header {
       background: linear-gradient(135deg, var(--primary), var(--primary-dark));
       color: #fff;
@@ -68,7 +68,7 @@
       border: 1px solid var(--border);
       font-size: 0.95rem;
     }
-    input, select { flex: 1; min-width: 130px; background: #fff; color: var(--text); }
+    input, select { flex: 1; min-width: 135px; background: #fff; color: var(--text); }
     button {
       background: var(--primary);
       color: #fff;
@@ -80,7 +80,7 @@
     button.secondary { background: #334155; }
     button.danger { background: #b91c1c; padding: 6px 10px; font-size: 0.82rem; }
     .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; min-width: 680px; }
+    table { width: 100%; border-collapse: collapse; min-width: 820px; }
     th, td { padding: 10px; border-bottom: 1px solid var(--border); text-align: right; font-size: 0.9rem; }
     th { background: #f8fafc; color: var(--muted); font-weight: 700; }
     .badge {
@@ -107,6 +107,14 @@
       margin-bottom: 10px;
       display: none;
     }
+    .code-tag {
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.82rem;
+    }
     @media (max-width: 720px) {
       .stats { grid-template-columns: repeat(2, 1fr); }
     }
@@ -116,7 +124,7 @@
   <div class="container">
     <header>
       <h1>سجل الحضور والإجازات والإضافي</h1>
-      <p>معامل الإضافي 1.35x على كل الساعات — الجمعة والسبت عطلة رسمية</p>
+      <p>ملف الموظف (الاسم، المسمى الوظيفي، الكود، الإدارة) + معامل إضافي 1.35x على كل الساعات</p>
     </header>
 
     <div class="stats">
@@ -128,11 +136,13 @@
     </div>
 
     <div class="card">
-      <h2>إضافة موظف</h2>
+      <h2>ملف الموظف (إضافة موظف)</h2>
       <div class="row">
-        <input type="text" id="empName" placeholder="اسم الموظف" />
-        <input type="text" id="empRole" placeholder="المسمى / القسم (اختياري)" />
-        <button type="button" onclick="addEmployee()">إضافة</button>
+        <input type="text" id="empCode" placeholder="كود الموظف (مثال: 101)" />
+        <input type="text" id="empName" placeholder="الاسم الكامل" />
+        <input type="text" id="empTitle" placeholder="المسمى الوظيفي" />
+        <input type="text" id="empDept" placeholder="الإدارة / القسم" />
+        <button type="button" onclick="addEmployee()">إضافة للملف</button>
       </div>
     </div>
 
@@ -160,6 +170,7 @@
       <h2>سجل الحركات</h2>
       <div class="row" style="margin-bottom: 10px;">
         <input type="date" id="filterDate" onchange="renderRecords()" />
+        <input type="text" id="filterDept" placeholder="فلترة بالإدارة أو الكود أو الاسم" oninput="renderRecords()" />
         <button type="button" class="secondary" onclick="clearFilter()">عرض الكل</button>
       </div>
       <div class="table-wrap">
@@ -167,7 +178,10 @@
           <thead>
             <tr>
               <th>التاريخ</th>
-              <th>الموظف</th>
+              <th>الكود</th>
+              <th>الاسم</th>
+              <th>المسمى الوظيفي</th>
+              <th>الإدارة</th>
               <th>الحالة</th>
               <th>فعلي (س)</th>
               <th>مكافئ ×1.35</th>
@@ -188,13 +202,15 @@
     </div>
 
     <div class="card">
-      <h2>قائمة الموظفين</h2>
+      <h2>ملف الموظفين</h2>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
+              <th>الكود</th>
               <th>الاسم</th>
-              <th>المسمى / القسم</th>
+              <th>المسمى الوظيفي</th>
+              <th>الإدارة</th>
               <th>إجراء</th>
             </tr>
           </thead>
@@ -205,8 +221,8 @@
   </div>
 
   <script>
-    const KEY_EMP = "att_employees_v1";
-    const KEY_REC = "att_records_v1";
+    const KEY_EMP = "att_employees_v2";
+    const KEY_REC = "att_records_v2";
     const OVERTIME_RATE = 1.35;
 
     const STATUS_LABELS = {
@@ -231,7 +247,7 @@
       if (!dateStr) return false;
       const [y, m, d] = dateStr.split("-").map(Number);
       const day = new Date(y, m - 1, d).getDay();
-      return day === 5 || day === 6; // الجمعة 5، السبت 6
+      return day === 5 || day === 6;
     }
 
     function updateWeekendAlert() {
@@ -247,19 +263,39 @@
     }
 
     function addEmployee() {
+      const codeEl = document.getElementById("empCode");
       const nameEl = document.getElementById("empName");
-      const roleEl = document.getElementById("empRole");
+      const titleEl = document.getElementById("empTitle");
+      const deptEl = document.getElementById("empDept");
+
+      const code = codeEl.value.trim();
       const name = nameEl.value.trim();
+      const title = titleEl.value.trim();
+      const dept = deptEl.value.trim();
+
       if (!name) return alert("اكتب اسم الموظف أولاً.");
-      employees.push({ id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), name, role: roleEl.value.trim() });
+      if (code && employees.some(e => (e.code || "").toLowerCase() === code.toLowerCase())) {
+        return alert("هذا الكود مسجل بالفعل لموظف آخر.");
+      }
+
+      employees.push({
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+        code: code || "-",
+        name,
+        title: title || "-",
+        dept: dept || "-"
+      });
+
       save(KEY_EMP, employees);
+      codeEl.value = "";
       nameEl.value = "";
-      roleEl.value = "";
+      titleEl.value = "";
+      deptEl.value = "";
       renderAll();
     }
 
     function deleteEmployee(id) {
-      if (!confirm("حذف الموظف من القائمة؟")) return;
+      if (!confirm("حذف الموظف من الملف؟")) return;
       employees = employees.filter(e => e.id !== id);
       save(KEY_EMP, employees);
       renderAll();
@@ -271,7 +307,8 @@
       const status = document.getElementById("statusSelect").value;
       const overtime = Math.max(0, parseFloat(document.getElementById("overtimeHours").value) || 0);
       const note = document.getElementById("recordNote").value.trim();
-      if (!date || !empId) return alert("أضف موظفاً أولاً واختر التاريخ.");
+
+      if (!date || !empId) return alert("أضف موظفاً في الملف أولاً واختر التاريخ.");
       const emp = employees.find(e => e.id === empId);
       const weekend = isWeekendDate(date);
       const overtimeWeighted = Number((overtime * OVERTIME_RATE).toFixed(2));
@@ -280,7 +317,10 @@
         id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
         date,
         empId,
+        empCode: emp ? emp.code : "-",
         empName: emp ? emp.name : "محذوف",
+        empTitle: emp ? emp.title : "-",
+        empDept: emp ? emp.dept : "-",
         status,
         overtime,
         rate: OVERTIME_RATE,
@@ -288,6 +328,7 @@
         isWeekend: weekend,
         note
       });
+
       save(KEY_REC, records);
       document.getElementById("overtimeHours").value = "";
       document.getElementById("recordNote").value = "";
@@ -302,6 +343,7 @@
 
     function clearFilter() {
       document.getElementById("filterDate").value = "";
+      document.getElementById("filterDept").value = "";
       renderRecords();
     }
 
@@ -329,24 +371,34 @@
     function renderEmployees() {
       const sel = document.getElementById("empSelect");
       sel.innerHTML = employees.length
-        ? employees.map(e => `<option value="${e.id}">${esc(e.name)}</option>`).join("")
-        : `<option value="">لا يوجد موظفون</option>`;
+        ? employees.map(e => `<option value="${e.id}">${esc(e.code)} - ${esc(e.name)} - ${esc(e.title)} - ${esc(e.dept)}</option>`).join("")
+        : `<option value="">لا يوجد موظفون في الملف</option>`;
 
       const body = document.getElementById("empBody");
       body.innerHTML = employees.length
         ? employees.map(e => `
             <tr>
+              <td><span class="code-tag">${esc(e.code || "-")}</span></td>
               <td>${esc(e.name)}</td>
-              <td>${esc(e.role || "-")}</td>
+              <td>${esc(e.title || "-")}</td>
+              <td>${esc(e.dept || "-")}</td>
               <td><button class="danger" onclick="deleteEmployee('${e.id}')">حذف</button></td>
             </tr>
           `).join("")
-        : `<tr><td colspan="3" style="text-align:center;color:#64748b">أضف موظفين للبدء</td></tr>`;
+        : `<tr><td colspan="5" style="text-align:center;color:#64748b">أضف موظفين في الملف للبدء</td></tr>`;
     }
 
     function renderRecords() {
-      const filter = document.getElementById("filterDate").value;
-      const list = filter ? records.filter(r => r.date === filter) : records;
+      const filterDate = document.getElementById("filterDate").value;
+      const query = (document.getElementById("filterDept").value || "").trim().toLowerCase();
+
+      const list = records.filter(r => {
+        if (filterDate && r.date !== filterDate) return false;
+        if (!query) return true;
+        const hay = `${r.empCode || ""} ${r.empName || ""} ${r.empTitle || ""} ${r.empDept || ""}`.toLowerCase();
+        return hay.includes(query);
+      });
+
       const body = document.getElementById("recordsBody");
       body.innerHTML = list.length
         ? list.map(r => {
@@ -356,7 +408,10 @@
             return `
               <tr>
                 <td>${esc(r.date)}${weekend ? `<span class="badge b-weekend">عطلة</span>` : ""}</td>
+                <td><span class="code-tag">${esc(r.empCode || "-")}</span></td>
                 <td>${esc(r.empName)}</td>
+                <td>${esc(r.empTitle || "-")}</td>
+                <td>${esc(r.empDept || "-")}</td>
                 <td><span class="badge b-${r.status}">${STATUS_LABELS[r.status] || r.status}</span></td>
                 <td>${fmtNum(actual)}</td>
                 <td>${fmtNum(weighted)}</td>
@@ -365,7 +420,7 @@
               </tr>
             `;
           }).join("")
-        : `<tr><td colspan="7" style="text-align:center;color:#64748b">لا توجد سجلات مطابقة</td></tr>`;
+        : `<tr><td colspan="10" style="text-align:center;color:#64748b">لا توجد سجلات مطابقة</td></tr>`;
     }
 
     function renderAll() {
@@ -375,7 +430,10 @@
     }
 
     function exportCSV() {
-      const rows = [["التاريخ", "عطلة نهاية أسبوع", "الموظف", "الحالة", "إضافي فعلي (س)", "المعامل", "إضافي مكافئ (س)", "ملاحظة"]];
+      const rows = [[
+        "التاريخ", "عطلة نهاية أسبوع", "الكود", "الاسم", "المسمى الوظيفي", "الإدارة",
+        "الحالة", "إضافي فعلي (س)", "المعامل", "إضافي مكافئ (س)", "ملاحظة"
+      ]];
       records.forEach(r => {
         const weekend = r.isWeekend ?? isWeekendDate(r.date);
         const actual = parseFloat(r.overtime) || 0;
@@ -383,7 +441,10 @@
         rows.push([
           r.date,
           weekend ? "نعم" : "لا",
+          r.empCode || "-",
           r.empName,
+          r.empTitle || "-",
+          r.empDept || "-",
           STATUS_LABELS[r.status] || r.status,
           actual,
           OVERTIME_RATE,
