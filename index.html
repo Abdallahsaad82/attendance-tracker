@@ -21,6 +21,9 @@ b.n{display:block;font-size:22px;color:#0f766e}
 .hide{display:none}
 h3{margin:0 0 10px}
 #msg{position:sticky;top:0;text-align:center;font-weight:700}
+.st{border-radius:12px;padding:10px;text-align:center}.st b.n{color:inherit}
+.g1{background:#dcfce7;color:#15803d}.r1{background:#fee2e2;color:#b91c1c}.b1{background:#dbeafe;color:#1d4ed8}.y1{background:#fef9c3;color:#a16207}
+.s1{background:#cff4ff;color:#0369a1;grid-column:1/-1}
 </style>
 </head>
 <body><main>
@@ -101,7 +104,9 @@ async function load(){
 }
 function draw(){
  const d=recs.filter(r=>r.record_date===today()),c=f=>d.filter(f).length;
- $("stats").innerHTML=[["حضور اليوم",c(r=>r.status==="present"&&r.check_in)],["تأخير اليوم",c(late)],["إجازة اليوم",c(r=>r.status.startsWith("leave"))],["غياب اليوم",c(r=>r.status==="absent")]].map(([l,n])=>`<div><b class="n">${n}</b>${l}</div>`).join("");
+ const sum=(a,k)=>a.reduce((t,r)=>t+Number(r[k]||0),0);
+ const mo=recs.filter(r=>r.record_date.startsWith(today().slice(0,7)));
+ $("stats").innerHTML=[["g1","✔","حضور اليوم",c(r=>r.status==="present"&&r.check_in)],["y1","◷","تأخير اليوم",c(late)],["b1","★","إجازة اليوم",c(r=>r.status.startsWith("leave"))],["r1","✖","غياب اليوم",c(r=>r.status==="absent")],["s1","＋",`ساعات إضافي الشهر (اليوم: ${sum(d,"overtime").toFixed(2)})`,sum(mo,"overtime").toFixed(2)]].map(([k,ic,l,n])=>`<div class="st ${k}"><b class="n">${ic} ${n}</b>${l}</div>`).join("");
  const month=$("month").value,year=month.slice(0,4);
  $("report").innerHTML=emps.map(e=>{
   const all=recs.filter(r=>r.employee_id===e.id),m=all.filter(r=>r.record_date.startsWith(month));
