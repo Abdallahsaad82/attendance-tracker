@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سجل الحضور والإجازات والإضافي</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f766e">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;font-family:system-ui,Tahoma,sans-serif}
+body{margin:0;background:#f4f7f6;color:#10201c;padding:12px}
+main{max-width:720px;margin:auto}
+.card{background:#fff;border:1px solid #dde5e3;border-radius:14px;padding:14px;margin-bottom:12px}
+.head{background:#0f766e;color:#fff}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+input,select,button{width:100%;min-width:0;font-size:15px;padding:10px;border-radius:10px;border:1px solid #cdd8d5;background:#fff;color:#10201c}
+button{background:#0f766e;color:#fff;border:0;font-weight:700}
+label{font-size:13px;color:#52635f}
+b.n{display:block;font-size:22px;color:#0f766e}
+.hide{display:none}
+h3{margin:0 0 10px}
+#msg{position:sticky;top:0;text-align:center;font-weight:700}
+</style>
+</head>
+<body><main>
+<div id="msg"></div>
+<form id="auth" class="card">
+<h3>تسجيل الدخول</h3>
+<input id="email" type="email" placeholder="البريد الإلكتروني" required>
+<input id="pass" type="password" placeholder="كلمة المرور" minlength="6" required>
+<button>دخول</button>
+<button type="button" id="signup">حساب جديد</button>
+</form>
+<div id="app" class="hide">
+<div class="card head"><h3>سجل الحضور والإجازات والإضافي</h3><div>من 8 لـ 5 · الجمعة والسبت راحة · الإضافي ×1.35</div></div>
+<div id="stats" class="g card"></div>
+<form id="rec" class="card">
+<h3>تسجيل اليوم</h3>
+<div class="g">
+<label>الموظف<select id="emp" required></select></label>
+<label>التاريخ<input id="date" type="date" required></label>
+<label>الحالة<select id="status"></select></label>
+<label>ملاحظات<input id="note"></label>
+<label>حضور<input id="cin" type="time"></label>
+<label>انصراف<input id="cout" type="time"></label>
+<button type="button" id="nowIn">حضور دلوقتي</button>
+<button type="button" id="nowOut">انصراف دلوقتي</button>
+</div><p><button>حفظ</button></p>
+</form>
+<form id="empForm" class="card">
+<h3>إضافة / تعديل موظف</h3>
+<select id="pick"></select>
+<div class="g">
+<input id="code" placeholder="الكود">
+<input id="name" placeholder="الاسم" required>
+<input id="title" placeholder="المسمى الوظيفي">
+<input id="dept" placeholder="الإدارة">
+<label>رصيد السنوي<input id="annual" type="number" min="0" value="30" required></label>
+<label>رصيد العارضة<input id="casual" type="number" min="0" value="7" required></label>
+</div><p><button>حفظ</button></p>
+</form>
+<div class="card"><h3>تقرير الشهر</h3><input id="month" type="month"><div id="report"></div></div>
+<div class="g"><button id="csv">تصدير CSV</button><button id="out">خروج</button></div>
+</div>
+</main>
+<script>
+const sb=supabase.createClient("https://ignmytkzunygbyejxzst.supabase.co","sb_publishable_pYo4o3zdl1xIYGyRANkR9w_dGka6YLw");
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const ST={present:"حضور",leave_annual:"إجازة سنوية",leave_sick:"إجازة مرضي",leave_casual:"إجازة عارضة",absent:"غياب",rest:"راحة / إجازة رسمية",leave:"إجازة",late:"تأخير"};
+const pad=n=>String(n).padStart(2,"0");
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+const nowTime=()=>{const d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes())};
+const off=d=>[5,6].includes(new Date(d+"T12:00").getDay());
+const mins=t=>+t.slice(0,2)*60+ +t.slice(3,5);
+let user,emps=[],recs=[];
+function msg(t,bad){$("msg").textContent=t;$("msg").style.color=bad?"#c00":"#0f766e"}
+function calc(status,date,a,b){
+ if(!a||!b||!["present","rest"].includes(status))return 0;
+ let s=mins(a),e=mins(b);if(e<s)e+=1440;
+ const m=(status==="rest"||off(date))?e-s:Math.max(0,e-Math.max(s,1020));
+ return +(m/60).toFixed(2);
+}
+const late=r=>r.status==="present"&&!off(r.record_date)&&r.check_in&&mins(r.check_in)>480;
+const current=()=>recs.find(r=>r.employee_id===$("emp").value&&r.record_date===$("date").value);
+function fill(){
+ const r=current();
+ $("status").value=r?(r.status==="late"?"present":r.status):(off($("date").value)?"rest":"present");
+ $("cin").value=r?.check_in?.slice(0,5)||"";$("cout").value=r?.check_out?.slice(0,5)||"";$("note").value=r?.note||"";
+}
+async function load(){
+ const [a,b]=await Promise.all([sb.from("employees").select("*").order("name"),sb.from("records").select("*").order("record_date",{ascending:false})]);
+ if(a.error||b.error)return msg((a.error||b.error).message,1);
+ emps=a.data;recs=b.data;
+ const prev=$("emp").value;
+ $("emp").innerHTML=emps.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join("");
+ if(emps.some(e=>e.id===prev))$("emp").value=prev;
+ $("pick").innerHTML='<option value="">+ موظف جديد</option>'+emps.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join("");
+ fill();draw();
+}
+function draw(){
+ const d=recs.filter(r=>r.record_date===today()),c=f=>d.filter(f).length;
+ $("stats").innerHTML=[["حضور اليوم",c(r=>r.status==="present"&&r.check_in)],["تأخير اليوم",c(late)],["إجازة اليوم",c(r=>r.status.startsWith("leave"))],["غياب اليوم",c(r=>r.status==="absent")]].map(([l,n])=>`<div><b class="n">${n}</b>${l}</div>`).join("");
+ const month=$("month").value,year=month.slice(0,4);
+ $("report").innerHTML=emps.map(e=>{
+  const all=recs.filter(r=>r.employee_id===e.id),m=all.filter(r=>r.record_date.startsWith(month));
+  const n=s=>m.filter(r=>r.status===s).length,y=s=>all.filter(r=>r.status===s&&r.record_date.startsWith(year)).length;
+  const sum=k=>m.reduce((t,r)=>t+Number(r[k]||0),0).toFixed(2);
+  return `<p><b>${esc(e.name)}</b><br>حضور ${m.filter(r=>r.status==="present"&&r.check_in).length} · تأخير ${m.filter(late).length} · غياب ${n("absent")}<br>سنوية ${n("leave_annual")} · مرضي ${n("leave_sick")} · عارضة ${n("leave_casual")}<br>إضافي ${sum("overtime")} · بعد ×1.35: ${sum("overtime_weighted")}<br>الباقي: سنوي ${(e.annual_days??30)-y("leave_annual")} من ${e.annual_days??30} · عارضة ${(e.casual_days??7)-y("leave_casual")} من ${e.casual_days??7} · الإجمالي ${(e.annual_days??30)-y("leave_annual")+(e.casual_days??7)-y("leave_casual")}</p>`
+ }).join("")||"<p>أضف نفسك الأول من «إضافة موظف».</p>";
+}
+$("status").innerHTML=Object.entries(ST).slice(0,6).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")+'<option value="leave">إجازة (قديم)</option>';
+$("date").value=today();$("month").value=today().slice(0,7);
+$("pick").onchange=()=>{const e=emps.find(x=>x.id===$("pick").value)||{};for(const k of ["code","name","title","dept"])$(k).value=e[k]||"";$("annual").value=e.annual_days??30;$("casual").value=e.casual_days??7};
+$("emp").onchange=$("date").onchange=fill;$("month").onchange=draw;
+$("nowIn").onclick=()=>{$("cin").value=nowTime();$("rec").requestSubmit()};
+$("nowOut").onclick=()=>{$("cout").value=nowTime();$("rec").requestSubmit()};
+$("rec").onsubmit=async ev=>{
+ ev.preventDefault();
+ const status=$("status").value,date=$("date").value,work=["present","rest"].includes(status);
+ const a=work&&$("cin").value||null,b=work&&$("cout").value||null,ot=calc(status,date,a,b);
+ const row={user_id:user.id,employee_id:$("emp").value,record_date:date,status,check_in:a,check_out:b,overtime:ot,rate:1.35,overtime_weighted:+(ot*1.35).toFixed(2),is_weekend:off(date),note:$("note").value};
+ const old=current();
+ const {error}=old?await sb.from("records").update(row).eq("id",old.id):await sb.from("records").insert(row);
+ if(error)return msg(error.message,1);
+ msg("تم الحفظ ✓");load();
+};
+$("empForm").onsubmit=async ev=>{
+ ev.preventDefault();
+ const row={user_id:user.id,code:$("code").value,name:$("name").value,title:$("title").value,dept:$("dept").value,annual_days:+$("annual").value,casual_days:+$("casual").value};
+ const id=$("pick").value;
+ const {error}=id?await sb.from("employees").update(row).eq("id",id):await sb.from("employees").insert(row);
+ if(error)return msg(error.message,1);
+ ev.target.reset();msg("تم الحفظ ✓");load();
+};
+const creds=()=>({email:$("email").value,password:$("pass").value});
+$("auth").onsubmit=async ev=>{ev.preventDefault();const {error}=await sb.auth.signInWithPassword(creds());if(error)msg(error.message,1)};
+$("signup").onclick=async()=>{const {error}=await sb.auth.signUp(creds());msg(error?error.message:"راجع بريدك لتأكيد الحساب",error)};
+$("out").onclick=()=>sb.auth.signOut();
+$("csv").onclick=()=>{
+ const rows=[["التاريخ","الاسم","الحالة","حضور","انصراف","إضافي","الموزون","ملاحظات"],...recs.map(r=>[r.record_date,emps.find(e=>e.id===r.employee_id)?.name,ST[r.status],r.check_in,r.check_out,r.overtime,r.overtime_weighted,r.note])];
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(x=>x.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(",")).join("\n")],{type:"text/csv"}));
+ a.download="attendance.csv";a.click();
+};
+sb.auth.onAuthStateChange((_,s)=>{user=s?.user;$("auth").className=user?"hide":"card";$("app").className=user?"":"hide";if(user)setTimeout(load,0)});
+</script>
+</body>
+</html>
