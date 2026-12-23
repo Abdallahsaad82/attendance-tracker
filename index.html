@@ -23,10 +23,12 @@
       --leave-t: #92400e;
       --late: #e0f2fe;
       --late-t: #075985;
+      --weekend: #fff7ed;
+      --weekend-t: #9a3412;
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); padding: 14px; }
-    .container { max-width: 920px; margin: 0 auto; }
+    .container { max-width: 960px; margin: 0 auto; }
     header {
       background: linear-gradient(135deg, var(--primary), var(--primary-dark));
       color: #fff;
@@ -49,8 +51,8 @@
       padding: 12px;
       text-align: center;
     }
-    .stat .num { font-size: 1.35rem; font-weight: 700; color: var(--primary); }
-    .stat .lbl { font-size: 0.8rem; color: var(--muted); }
+    .stat .num { font-size: 1.3rem; font-weight: 700; color: var(--primary); }
+    .stat .lbl { font-size: 0.78rem; color: var(--muted); }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -78,23 +80,34 @@
     button.secondary { background: #334155; }
     button.danger { background: #b91c1c; padding: 6px 10px; font-size: 0.82rem; }
     .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; min-width: 620px; }
-    th, td { padding: 10px; border-bottom: 1px solid var(--border); text-align: right; font-size: 0.92rem; }
+    table { width: 100%; border-collapse: collapse; min-width: 680px; }
+    th, td { padding: 10px; border-bottom: 1px solid var(--border); text-align: right; font-size: 0.9rem; }
     th { background: #f8fafc; color: var(--muted); font-weight: 700; }
     .badge {
       display: inline-block;
       padding: 3px 9px;
       border-radius: 999px;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 700;
     }
     .b-present { background: var(--present); color: var(--present-t); }
     .b-absent { background: var(--absent); color: var(--absent-t); }
     .b-leave { background: var(--leave); color: var(--leave-t); }
     .b-late { background: var(--late); color: var(--late-t); }
+    .b-weekend { background: var(--weekend); color: var(--weekend-t); margin-right: 4px; }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-    .note { font-size: 0.82rem; color: var(--muted); margin-top: 8px; }
-    @media (max-width: 700px) {
+    .note { font-size: 0.84rem; color: var(--muted); margin-top: 8px; }
+    .alert-weekend {
+      background: var(--weekend);
+      color: var(--weekend-t);
+      border: 1px solid #fed7aa;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.88rem;
+      margin-bottom: 10px;
+      display: none;
+    }
+    @media (max-width: 720px) {
       .stats { grid-template-columns: repeat(2, 1fr); }
     }
   </style>
@@ -103,7 +116,7 @@
   <div class="container">
     <header>
       <h1>سجل الحضور والإجازات والإضافي</h1>
-      <p>حفظ تلقائي محلي على جهازك + حساب ساعات الإضافي + تصدير ونسخ احتياطي</p>
+      <p>معامل الإضافي 1.35x على كل الساعات — الجمعة والسبت عطلة رسمية</p>
     </header>
 
     <div class="stats">
@@ -111,7 +124,7 @@
       <div class="stat"><div class="num" id="cLate">0</div><div class="lbl">تأخير اليوم</div></div>
       <div class="stat"><div class="num" id="cLeave">0</div><div class="lbl">إجازة اليوم</div></div>
       <div class="stat"><div class="num" id="cAbsent">0</div><div class="lbl">غياب اليوم</div></div>
-      <div class="stat"><div class="num" id="cOvertime">0</div><div class="lbl">إضافي اليوم (س)</div></div>
+      <div class="stat"><div class="num" id="cOvertimeWeighted">0</div><div class="lbl">إضافي مكافئ اليوم (س)</div></div>
     </div>
 
     <div class="card">
@@ -125,8 +138,11 @@
 
     <div class="card">
       <h2>تسجيل حالة وإضافي</h2>
+      <div class="alert-weekend" id="weekendAlert">
+        هذا التاريخ يوافق عطلة نهاية أسبوع (جمعة/سبت) — يُحسب الإضافي أيضاً بمعامل <strong>1.35</strong> كباقي الأيام.
+      </div>
       <div class="row">
-        <input type="date" id="recordDate" />
+        <input type="date" id="recordDate" onchange="updateWeekendAlert()" />
         <select id="empSelect"></select>
         <select id="statusSelect">
           <option value="present">حضور</option>
@@ -134,7 +150,7 @@
           <option value="leave">إجازة</option>
           <option value="absent">غياب</option>
         </select>
-        <input type="number" id="overtimeHours" step="0.5" min="0" placeholder="ساعات إضافي (مثال 2)" />
+        <input type="number" id="overtimeHours" step="0.5" min="0" placeholder="ساعات إضافي فعلية" />
         <input type="text" id="recordNote" placeholder="ملاحظة (اختياري)" />
         <button type="button" onclick="addRecord()">حفظ السجل</button>
       </div>
@@ -153,7 +169,8 @@
               <th>التاريخ</th>
               <th>الموظف</th>
               <th>الحالة</th>
-              <th>إضافي (س)</th>
+              <th>فعلي (س)</th>
+              <th>مكافئ ×1.35</th>
               <th>ملاحظة</th>
               <th>إجراء</th>
             </tr>
@@ -167,7 +184,7 @@
         <button type="button" class="secondary" onclick="document.getElementById('importFile').click()">استعادة JSON</button>
         <input type="file" id="importFile" accept=".json" style="display:none" onchange="importJSON(event)" />
       </div>
-      <div class="note">البيانات محفوظة في متصفح هذا الجهاز (localStorage). خذ نسخة JSON دورياً.</div>
+      <div class="note">البيانات محفوظة في متصفح هذا الجهاز (localStorage). كل ساعة إضافي تُضرب تلقائياً في 1.35.</div>
     </div>
 
     <div class="card">
@@ -190,6 +207,7 @@
   <script>
     const KEY_EMP = "att_employees_v1";
     const KEY_REC = "att_records_v1";
+    const OVERTIME_RATE = 1.35;
 
     const STATUS_LABELS = {
       present: "حضور",
@@ -209,10 +227,23 @@
 
     const todayStr = () => new Date().toISOString().slice(0, 10);
 
+    function isWeekendDate(dateStr) {
+      if (!dateStr) return false;
+      const [y, m, d] = dateStr.split("-").map(Number);
+      const day = new Date(y, m - 1, d).getDay();
+      return day === 5 || day === 6; // الجمعة 5، السبت 6
+    }
+
+    function updateWeekendAlert() {
+      const date = document.getElementById("recordDate").value;
+      document.getElementById("weekendAlert").style.display = isWeekendDate(date) ? "block" : "none";
+    }
+
     function initDates() {
       const t = todayStr();
       document.getElementById("recordDate").value = t;
       document.getElementById("filterDate").value = t;
+      updateWeekendAlert();
     }
 
     function addEmployee() {
@@ -238,17 +269,23 @@
       const date = document.getElementById("recordDate").value;
       const empId = document.getElementById("empSelect").value;
       const status = document.getElementById("statusSelect").value;
-      const overtime = parseFloat(document.getElementById("overtimeHours").value) || 0;
+      const overtime = Math.max(0, parseFloat(document.getElementById("overtimeHours").value) || 0);
       const note = document.getElementById("recordNote").value.trim();
       if (!date || !empId) return alert("أضف موظفاً أولاً واختر التاريخ.");
       const emp = employees.find(e => e.id === empId);
+      const weekend = isWeekendDate(date);
+      const overtimeWeighted = Number((overtime * OVERTIME_RATE).toFixed(2));
+
       records.unshift({
         id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
         date,
         empId,
         empName: emp ? emp.name : "محذوف",
         status,
-        overtime: Math.max(0, overtime),
+        overtime,
+        rate: OVERTIME_RATE,
+        overtimeWeighted,
+        isWeekend: weekend,
         note
       });
       save(KEY_REC, records);
@@ -268,6 +305,16 @@
       renderRecords();
     }
 
+    function fmtNum(n) {
+      const num = Number(n) || 0;
+      return Number.isInteger(num) ? String(num) : num.toFixed(2).replace(/\.?0+$/, "");
+    }
+
+    function calcWeighted(r) {
+      const actual = parseFloat(r.overtime) || 0;
+      return Number((actual * OVERTIME_RATE).toFixed(2));
+    }
+
     function renderStats() {
       const t = todayStr();
       const todayRecs = records.filter(r => r.date === t);
@@ -275,8 +322,8 @@
       document.getElementById("cLate").textContent = todayRecs.filter(r => r.status === "late").length;
       document.getElementById("cLeave").textContent = todayRecs.filter(r => r.status === "leave").length;
       document.getElementById("cAbsent").textContent = todayRecs.filter(r => r.status === "absent").length;
-      const otSum = todayRecs.reduce((acc, r) => acc + (parseFloat(r.overtime) || 0), 0);
-      document.getElementById("cOvertime").textContent = otSum % 1 === 0 ? otSum : otSum.toFixed(1);
+      const weightedSum = todayRecs.reduce((acc, r) => acc + calcWeighted(r), 0);
+      document.getElementById("cOvertimeWeighted").textContent = fmtNum(weightedSum);
     }
 
     function renderEmployees() {
@@ -302,17 +349,23 @@
       const list = filter ? records.filter(r => r.date === filter) : records;
       const body = document.getElementById("recordsBody");
       body.innerHTML = list.length
-        ? list.map(r => `
-            <tr>
-              <td>${esc(r.date)}</td>
-              <td>${esc(r.empName)}</td>
-              <td><span class="badge b-${r.status}">${STATUS_LABELS[r.status] || r.status}</span></td>
-              <td>${r.overtime ? esc(r.overtime) : "0"}</td>
-              <td>${esc(r.note || "-")}</td>
-              <td><button class="danger" onclick="deleteRecord('${r.id}')">حذف</button></td>
-            </tr>
-          `).join("")
-        : `<tr><td colspan="6" style="text-align:center;color:#64748b">لا توجد سجلات مطابقة</td></tr>`;
+        ? list.map(r => {
+            const weekend = r.isWeekend ?? isWeekendDate(r.date);
+            const actual = parseFloat(r.overtime) || 0;
+            const weighted = calcWeighted(r);
+            return `
+              <tr>
+                <td>${esc(r.date)}${weekend ? `<span class="badge b-weekend">عطلة</span>` : ""}</td>
+                <td>${esc(r.empName)}</td>
+                <td><span class="badge b-${r.status}">${STATUS_LABELS[r.status] || r.status}</span></td>
+                <td>${fmtNum(actual)}</td>
+                <td>${fmtNum(weighted)}</td>
+                <td>${esc(r.note || "-")}</td>
+                <td><button class="danger" onclick="deleteRecord('${r.id}')">حذف</button></td>
+              </tr>
+            `;
+          }).join("")
+        : `<tr><td colspan="7" style="text-align:center;color:#64748b">لا توجد سجلات مطابقة</td></tr>`;
     }
 
     function renderAll() {
@@ -322,8 +375,22 @@
     }
 
     function exportCSV() {
-      const rows = [["التاريخ", "الموظف", "الحالة", "إضافي (س)", "ملاحظة"]];
-      records.forEach(r => rows.push([r.date, r.empName, STATUS_LABELS[r.status] || r.status, r.overtime || 0, r.note || ""]));
+      const rows = [["التاريخ", "عطلة نهاية أسبوع", "الموظف", "الحالة", "إضافي فعلي (س)", "المعامل", "إضافي مكافئ (س)", "ملاحظة"]];
+      records.forEach(r => {
+        const weekend = r.isWeekend ?? isWeekendDate(r.date);
+        const actual = parseFloat(r.overtime) || 0;
+        const weighted = calcWeighted(r);
+        rows.push([
+          r.date,
+          weekend ? "نعم" : "لا",
+          r.empName,
+          STATUS_LABELS[r.status] || r.status,
+          actual,
+          OVERTIME_RATE,
+          weighted,
+          r.note || ""
+        ]);
+      });
       const csv = "\uFEFF" + rows.map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
       downloadFile(csv, "attendance.csv", "text/csv;charset=utf-8;");
     }
@@ -371,4 +438,3 @@
   </script>
 </body>
 </html>
-
