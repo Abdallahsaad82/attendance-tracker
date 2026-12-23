@@ -1,1 +1,374 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>سجل الحضور والإجازات والإضافي</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0f766e" />
+  <style>
+    :root {
+      --bg: #f4f7f6;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --border: #e2e8f0;
+      --present: #dcfce7;
+      --present-t: #166534;
+      --absent: #fee2e2;
+      --absent-t: #991b1b;
+      --leave: #fef3c7;
+      --leave-t: #92400e;
+      --late: #e0f2fe;
+      --late-t: #075985;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 14px; }
+    .container { max-width: 920px; margin: 0 auto; }
+    header {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: #fff;
+      padding: 18px;
+      border-radius: 14px;
+      margin-bottom: 14px;
+    }
+    header h1 { margin: 0 0 4px; font-size: 1.35rem; }
+    header p { margin: 0; opacity: 0.9; font-size: 0.9rem; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+    }
+    .stat .num { font-size: 1.35rem; font-weight: 700; color: var(--primary); }
+    .stat .lbl { font-size: 0.8rem; color: var(--muted); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1.05rem; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; }
+    input, select, button {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      font-size: 0.95rem;
+    }
+    input, select { flex: 1; min-width: 130px; background: #fff; color: var(--text); }
+    button {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover { background: var(--primary-dark); }
+    button.secondary { background: #334155; }
+    button.danger { background: #b91c1c; padding: 6px 10px; font-size: 0.82rem; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 620px; }
+    th, td { padding: 10px; border-bottom: 1px solid var(--border); text-align: right; font-size: 0.92rem; }
+    th { background: #f8fafc; color: var(--muted); font-weight: 700; }
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+    .b-present { background: var(--present); color: var(--present-t); }
+    .b-absent { background: var(--absent); color: var(--absent-t); }
+    .b-leave { background: var(--leave); color: var(--leave-t); }
+    .b-late { background: var(--late); color: var(--late-t); }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .note { font-size: 0.82rem; color: var(--muted); margin-top: 8px; }
+    @media (max-width: 700px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>سجل الحضور والإجازات والإضافي</h1>
+      <p>حفظ تلقائي محلي على جهازك + حساب ساعات الإضافي + تصدير ونسخ احتياطي</p>
+    </header>
+
+    <div class="stats">
+      <div class="stat"><div class="num" id="cPresent">0</div><div class="lbl">حضور اليوم</div></div>
+      <div class="stat"><div class="num" id="cLate">0</div><div class="lbl">تأخير اليوم</div></div>
+      <div class="stat"><div class="num" id="cLeave">0</div><div class="lbl">إجازة اليوم</div></div>
+      <div class="stat"><div class="num" id="cAbsent">0</div><div class="lbl">غياب اليوم</div></div>
+      <div class="stat"><div class="num" id="cOvertime">0</div><div class="lbl">إضافي اليوم (س)</div></div>
+    </div>
+
+    <div class="card">
+      <h2>إضافة موظف</h2>
+      <div class="row">
+        <input type="text" id="empName" placeholder="اسم الموظف" />
+        <input type="text" id="empRole" placeholder="المسمى / القسم (اختياري)" />
+        <button type="button" onclick="addEmployee()">إضافة</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>تسجيل حالة وإضافي</h2>
+      <div class="row">
+        <input type="date" id="recordDate" />
+        <select id="empSelect"></select>
+        <select id="statusSelect">
+          <option value="present">حضور</option>
+          <option value="late">تأخير</option>
+          <option value="leave">إجازة</option>
+          <option value="absent">غياب</option>
+        </select>
+        <input type="number" id="overtimeHours" step="0.5" min="0" placeholder="ساعات إضافي (مثال 2)" />
+        <input type="text" id="recordNote" placeholder="ملاحظة (اختياري)" />
+        <button type="button" onclick="addRecord()">حفظ السجل</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>سجل الحركات</h2>
+      <div class="row" style="margin-bottom: 10px;">
+        <input type="date" id="filterDate" onchange="renderRecords()" />
+        <button type="button" class="secondary" onclick="clearFilter()">عرض الكل</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>التاريخ</th>
+              <th>الموظف</th>
+              <th>الحالة</th>
+              <th>إضافي (س)</th>
+              <th>ملاحظة</th>
+              <th>إجراء</th>
+            </tr>
+          </thead>
+          <tbody id="recordsBody"></tbody>
+        </table>
+      </div>
+      <div class="actions">
+        <button type="button" onclick="exportCSV()">تصدير CSV</button>
+        <button type="button" class="secondary" onclick="exportJSON()">نسخة احتياطية JSON</button>
+        <button type="button" class="secondary" onclick="document.getElementById('importFile').click()">استعادة JSON</button>
+        <input type="file" id="importFile" accept=".json" style="display:none" onchange="importJSON(event)" />
+      </div>
+      <div class="note">البيانات محفوظة في متصفح هذا الجهاز (localStorage). خذ نسخة JSON دورياً.</div>
+    </div>
+
+    <div class="card">
+      <h2>قائمة الموظفين</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>الاسم</th>
+              <th>المسمى / القسم</th>
+              <th>إجراء</th>
+            </tr>
+          </thead>
+          <tbody id="empBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const KEY_EMP = "att_employees_v1";
+    const KEY_REC = "att_records_v1";
+
+    const STATUS_LABELS = {
+      present: "حضور",
+      late: "تأخير",
+      leave: "إجازة",
+      absent: "غياب"
+    };
+
+    const load = (k, d) => {
+      try { return JSON.parse(localStorage.getItem(k)) ?? d; }
+      catch { return d; }
+    };
+    const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+    let employees = load(KEY_EMP, []);
+    let records = load(KEY_REC, []);
+
+    const todayStr = () => new Date().toISOString().slice(0, 10);
+
+    function initDates() {
+      const t = todayStr();
+      document.getElementById("recordDate").value = t;
+      document.getElementById("filterDate").value = t;
+    }
+
+    function addEmployee() {
+      const nameEl = document.getElementById("empName");
+      const roleEl = document.getElementById("empRole");
+      const name = nameEl.value.trim();
+      if (!name) return alert("اكتب اسم الموظف أولاً.");
+      employees.push({ id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), name, role: roleEl.value.trim() });
+      save(KEY_EMP, employees);
+      nameEl.value = "";
+      roleEl.value = "";
+      renderAll();
+    }
+
+    function deleteEmployee(id) {
+      if (!confirm("حذف الموظف من القائمة؟")) return;
+      employees = employees.filter(e => e.id !== id);
+      save(KEY_EMP, employees);
+      renderAll();
+    }
+
+    function addRecord() {
+      const date = document.getElementById("recordDate").value;
+      const empId = document.getElementById("empSelect").value;
+      const status = document.getElementById("statusSelect").value;
+      const overtime = parseFloat(document.getElementById("overtimeHours").value) || 0;
+      const note = document.getElementById("recordNote").value.trim();
+      if (!date || !empId) return alert("أضف موظفاً أولاً واختر التاريخ.");
+      const emp = employees.find(e => e.id === empId);
+      records.unshift({
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+        date,
+        empId,
+        empName: emp ? emp.name : "محذوف",
+        status,
+        overtime: Math.max(0, overtime),
+        note
+      });
+      save(KEY_REC, records);
+      document.getElementById("overtimeHours").value = "";
+      document.getElementById("recordNote").value = "";
+      renderAll();
+    }
+
+    function deleteRecord(id) {
+      records = records.filter(r => r.id !== id);
+      save(KEY_REC, records);
+      renderAll();
+    }
+
+    function clearFilter() {
+      document.getElementById("filterDate").value = "";
+      renderRecords();
+    }
+
+    function renderStats() {
+      const t = todayStr();
+      const todayRecs = records.filter(r => r.date === t);
+      document.getElementById("cPresent").textContent = todayRecs.filter(r => r.status === "present").length;
+      document.getElementById("cLate").textContent = todayRecs.filter(r => r.status === "late").length;
+      document.getElementById("cLeave").textContent = todayRecs.filter(r => r.status === "leave").length;
+      document.getElementById("cAbsent").textContent = todayRecs.filter(r => r.status === "absent").length;
+      const otSum = todayRecs.reduce((acc, r) => acc + (parseFloat(r.overtime) || 0), 0);
+      document.getElementById("cOvertime").textContent = otSum % 1 === 0 ? otSum : otSum.toFixed(1);
+    }
+
+    function renderEmployees() {
+      const sel = document.getElementById("empSelect");
+      sel.innerHTML = employees.length
+        ? employees.map(e => `<option value="${e.id}">${esc(e.name)}</option>`).join("")
+        : `<option value="">لا يوجد موظفون</option>`;
+
+      const body = document.getElementById("empBody");
+      body.innerHTML = employees.length
+        ? employees.map(e => `
+            <tr>
+              <td>${esc(e.name)}</td>
+              <td>${esc(e.role || "-")}</td>
+              <td><button class="danger" onclick="deleteEmployee('${e.id}')">حذف</button></td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="3" style="text-align:center;color:#64748b">أضف موظفين للبدء</td></tr>`;
+    }
+
+    function renderRecords() {
+      const filter = document.getElementById("filterDate").value;
+      const list = filter ? records.filter(r => r.date === filter) : records;
+      const body = document.getElementById("recordsBody");
+      body.innerHTML = list.length
+        ? list.map(r => `
+            <tr>
+              <td>${esc(r.date)}</td>
+              <td>${esc(r.empName)}</td>
+              <td><span class="badge b-${r.status}">${STATUS_LABELS[r.status] || r.status}</span></td>
+              <td>${r.overtime ? esc(r.overtime) : "0"}</td>
+              <td>${esc(r.note || "-")}</td>
+              <td><button class="danger" onclick="deleteRecord('${r.id}')">حذف</button></td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="6" style="text-align:center;color:#64748b">لا توجد سجلات مطابقة</td></tr>`;
+    }
+
+    function renderAll() {
+      renderStats();
+      renderEmployees();
+      renderRecords();
+    }
+
+    function exportCSV() {
+      const rows = [["التاريخ", "الموظف", "الحالة", "إضافي (س)", "ملاحظة"]];
+      records.forEach(r => rows.push([r.date, r.empName, STATUS_LABELS[r.status] || r.status, r.overtime || 0, r.note || ""]));
+      const csv = "\uFEFF" + rows.map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+      downloadFile(csv, "attendance.csv", "text/csv;charset=utf-8;");
+    }
+
+    function exportJSON() {
+      const data = JSON.stringify({ employees, records }, null, 2);
+      downloadFile(data, "attendance-backup.json", "application/json");
+    }
+
+    function importJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (Array.isArray(parsed.employees)) { employees = parsed.employees; save(KEY_EMP, employees); }
+          if (Array.isArray(parsed.records)) { records = parsed.records; save(KEY_REC, records); }
+          renderAll();
+          alert("تمت الاستعادة بنجاح.");
+        } catch {
+          alert("ملف JSON غير صالح.");
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = "";
+    }
+
+    function downloadFile(content, filename, type) {
+      const blob = new Blob([content], { type });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+    initDates();
+    renderAll();
+  </script>
+</body>
+</html>
 
