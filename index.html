@@ -423,4 +423,25 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    $("recDate").valueAsDate = new Date();
+
+    sb.auth.onAuthStateChange(async (_event, session) => {
+      currentUser = session?.user || null;
+      if (currentUser) {
+        $("authSection").classList.add("hidden");
+        $("appSection").classList.remove("hidden");
+        $("userBadge").textContent = `مسجل باسم: ${currentUser.email}`;
+        await syncAll();
+      } else {
+        $("appSection").classList.add("hidden");
+        $("authSection").classList.remove("hidden");
+      }
+    });
+  </script>
+</body>
+</html>
