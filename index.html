@@ -36,7 +36,7 @@ h3{margin:0 0 10px}
 <button type="button" id="signup">حساب جديد</button>
 </form>
 <div id="app" class="hide">
-<div class="card head"><h3>سجل الحضور والإجازات والإضافي</h3><div>من 8 لـ 5 · الجمعة والسبت راحة · الإضافي ×1.35</div></div>
+<div class="card head"><h3>سجل الحضور والإجازات والإضافي</h3><div>صباحي 8–5 · مسائي 5م–2ص · الجمعة والسبت راحة وشغلهم إضافي</div></div>
 <div id="stats" class="g card"></div>
 <form id="rec" class="card">
 <h3>تسجيل اليوم</h3>
@@ -45,6 +45,7 @@ h3{margin:0 0 10px}
 <label>التاريخ<input id="date" type="date" required></label>
 <label>الحالة<select id="status"></select></label>
 <label>ملاحظات<input id="note"></label>
+<label>الوردية<select id="shift"><option value="day">صباحي 8–5</option><option value="evening">مسائي 5م–2ص</option></select></label><span></span>
 <label>حضور<input id="cin" type="time"></label>
 <label>انصراف<input id="cout" type="time"></label>
 <button type="button" id="nowIn">حضور دلوقتي</button>
@@ -79,16 +80,18 @@ const off=d=>[5,6].includes(new Date(d+"T12:00").getDay());
 const mins=t=>+t.slice(0,2)*60+ +t.slice(3,5);
 let user,emps=[],recs=[];
 function msg(t,bad){$("msg").textContent=t;$("msg").style.color=bad?"#c00":"#0f766e"}
-function calc(status,date,a,b){
+function calc(status,date,a,b,shift){
+ if(shift==="evening"&&status!=="rest"&&!off(date))return 0;
  if(!a||!b||!["present","rest"].includes(status))return 0;
  let s=mins(a),e=mins(b);if(e<s)e+=1440;
  const m=(status==="rest"||off(date))?e-s:Math.max(0,e-Math.max(s,1020));
  return +(m/60).toFixed(2);
 }
-const late=r=>r.status==="present"&&!off(r.record_date)&&r.check_in&&mins(r.check_in)>480;
+const late=r=>r.status==="present"&&!off(r.record_date)&&r.check_in&&(r.shift==="evening"?(mins(r.check_in)>1020||mins(r.check_in)<720):mins(r.check_in)>480);
 const current=()=>recs.find(r=>r.employee_id===$("emp").value&&r.record_date===$("date").value);
 function fill(){
  const r=current();
+ $("shift").value=r?.shift||recs.find(x=>x.employee_id===$("emp").value)?.shift||"day";
  $("status").value=r?(r.status==="late"?"present":r.status):(off($("date").value)?"rest":"present");
  $("cin").value=r?.check_in?.slice(0,5)||"";$("cout").value=r?.check_out?.slice(0,5)||"";$("note").value=r?.note||"";
 }
@@ -120,12 +123,16 @@ $("date").value=today();$("month").value=today().slice(0,7);
 $("pick").onchange=()=>{const e=emps.find(x=>x.id===$("pick").value)||{};for(const k of ["code","name","title","dept"])$(k).value=e[k]||"";$("annual").value=e.annual_days??30;$("casual").value=e.casual_days??7};
 $("emp").onchange=$("date").onchange=fill;$("month").onchange=draw;
 $("nowIn").onclick=()=>{$("cin").value=nowTime();$("rec").requestSubmit()};
-$("nowOut").onclick=()=>{$("cout").value=nowTime();$("rec").requestSubmit()};
+$("nowOut").onclick=()=>{
+ const d=new Date();d.setDate(d.getDate()-1);
+ const y=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+ if(new Date().getHours()<12&&recs.some(x=>x.employee_id===$("emp").value&&x.record_date===y&&x.shift==="evening"&&x.check_in&&!x.check_out)){$("date").value=y;fill()}
+ $("cout").value=nowTime();$("rec").requestSubmit()};
 $("rec").onsubmit=async ev=>{
  ev.preventDefault();
  const status=$("status").value,date=$("date").value,work=["present","rest"].includes(status);
- const a=work&&$("cin").value||null,b=work&&$("cout").value||null,ot=calc(status,date,a,b);
- const row={user_id:user.id,employee_id:$("emp").value,record_date:date,status,check_in:a,check_out:b,overtime:ot,rate:1.35,overtime_weighted:+(ot*1.35).toFixed(2),is_weekend:off(date),note:$("note").value};
+ const a=work&&$("cin").value||null,b=work&&$("cout").value||null,shift=$("shift").value,ot=calc(status,date,a,b,shift);
+ const row={user_id:user.id,employee_id:$("emp").value,record_date:date,status,check_in:a,check_out:b,shift,overtime:ot,rate:1.35,overtime_weighted:+(ot*1.35).toFixed(2),is_weekend:off(date),note:$("note").value};
  const old=current();
  const {error}=old?await sb.from("records").update(row).eq("id",old.id):await sb.from("records").insert(row);
  if(error)return msg(error.message,1);
