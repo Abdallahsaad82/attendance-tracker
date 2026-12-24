@@ -51,6 +51,7 @@ h3{margin:0 0 10px}
 <button type="button" id="nowIn">حضور دلوقتي</button>
 <button type="button" id="nowOut">انصراف دلوقتي</button>
 </div><p><button>حفظ</button></p>
+<button type="button" id="del" style="background:#b91c1c">حذف اليوم ده</button>
 </form>
 <form id="empForm" class="card">
 <h3>إضافة / تعديل موظف</h3>
@@ -137,6 +138,14 @@ $("rec").onsubmit=async ev=>{
  const {error}=old?await sb.from("records").update(row).eq("id",old.id):await sb.from("records").insert(row);
  if(error)return msg(error.message,1);
  msg("تم الحفظ ✓");load();
+};
+$("del").onclick=async()=>{
+ const old=current();
+ if(!old)return msg("مفيش تسجيل في التاريخ ده",1);
+ if(!confirm(`تحذف تسجيل يوم ${old.record_date}؟`))return;
+ const {error}=await sb.from("records").delete().eq("id",old.id);
+ if(error)return msg(error.message,1);
+ msg("تم الحذف ✓");load();
 };
 $("empForm").onsubmit=async ev=>{
  ev.preventDefault();
