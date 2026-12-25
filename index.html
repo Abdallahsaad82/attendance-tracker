@@ -84,7 +84,8 @@ const nowTime=()=>{const d=new Date();return pad(d.getHours())+":"+pad(d.getMinu
 const off=d=>[5,6].includes(new Date(d+"T12:00").getDay());
 const mins=t=>+t.slice(0,2)*60+ +t.slice(3,5);
 let user,emps=[],recs=[];
-function msg(t,bad){$("msg").textContent=t;$("msg").style.color=bad?"#c00":"#0f766e"}
+let msgTimer;
+function msg(t,bad){$("msg").textContent=t;$("msg").style.color=bad?"#c00":"#0f766e";clearTimeout(msgTimer);if(!bad)msgTimer=setTimeout(()=>$("msg").textContent="",4000)}
 function calc(status,date,a,b,shift){
  if(shift==="evening"&&status!=="rest"&&!off(date))return 0;
  if(!a||!b||!["present","rest"].includes(status))return 0;
