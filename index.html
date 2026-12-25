@@ -38,7 +38,7 @@ h3{margin:0 0 10px}
 <button type="button" id="signup">حساب جديد</button>
 </form>
 <div id="app" class="hide">
-<div class="card head"><img src="logo.png.jpg" alt="" onerror="this.remove()" style="float:left;max-height:56px;max-width:35%;background:#fff;border-radius:8px;padding:6px"><div style="font-weight:700">BSH Home Appliances LLC</div>
+<div class="card head"><div style="float:left;text-align:center;max-width:40%;font-size:13px"><img src="logo.png.jpg" alt="" onerror="this.remove()" style="max-height:56px;max-width:100%;background:#fff;border-radius:8px;padding:6px"><div>الجمعة والسبت<br>راحة أسبوعية</div></div><div style="font-weight:700">BSH Home Appliances LLC</div>
 <h3 style="margin:8px 0">سجل الحضور والانصراف</h3>
 <div style="clear:left;font-size:14px;line-height:2">وردية صباحية: من 8 صباحًا إلى 5 مساءً<br>وردية مسائية: من 5 مساءً إلى 2 صباحًا</div></div>
 <div id="stats" class="g card"></div>
@@ -54,7 +54,9 @@ h3{margin:0 0 10px}
 <label>انصراف<input id="cout" type="time"></label>
 <button type="button" id="nowIn">حضور دلوقتي</button>
 <button type="button" id="nowOut">انصراف دلوقتي</button>
-</div><p><button>حفظ</button></p>
+</div><p><label>لتسجيل كذا يوم: إلى تاريخ (اختياري)<input id="dateTo" type="date"></label>
+<label><input type="checkbox" id="weekends" style="width:auto"> يشمل الجمعة والسبت</label></p>
+<p><button>حفظ</button></p>
 <button type="button" id="del" style="background:#b91c1c">حذف اليوم ده</button>
 </form>
 <form id="empForm" class="card">
@@ -127,22 +129,37 @@ function draw(){
 $("status").innerHTML=Object.entries(ST).slice(0,6).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")+'<option value="leave">إجازة (قديم)</option>';
 $("date").value=today();$("month").value=today().slice(0,7);
 $("pick").onchange=()=>{const e=emps.find(x=>x.id===$("pick").value)||{};for(const k of ["code","name","title","dept"])$(k).value=e[k]||"";$("annual").value=e.annual_days??30;$("casual").value=e.casual_days??7};
-$("emp").onchange=$("date").onchange=fill;$("month").onchange=draw;
-$("nowIn").onclick=()=>{$("cin").value=nowTime();$("rec").requestSubmit()};
+$("emp").onchange=fill;$("date").onchange=()=>{$("dateTo").value="";fill()};$("month").onchange=draw;
+$("nowIn").onclick=()=>{$("dateTo").value="";$("cin").value=nowTime();$("rec").requestSubmit()};
 $("nowOut").onclick=()=>{
+ $("dateTo").value="";
  const d=new Date();d.setDate(d.getDate()-1);
  const y=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
  if(new Date().getHours()<12&&recs.some(x=>x.employee_id===$("emp").value&&x.record_date===y&&x.shift==="evening"&&x.check_in&&!x.check_out)){$("date").value=y;fill()}
  $("cout").value=nowTime();$("rec").requestSubmit()};
 $("rec").onsubmit=async ev=>{
  ev.preventDefault();
- const status=$("status").value,date=$("date").value,work=["present","rest"].includes(status);
- const a=work&&$("cin").value||null,b=work&&$("cout").value||null,shift=$("shift").value,ot=calc(status,date,a,b,shift);
- const row={user_id:user.id,employee_id:$("emp").value,record_date:date,status,check_in:a,check_out:b,shift,overtime:ot,rate:1.35,overtime_weighted:+(ot*1.35).toFixed(2),is_weekend:off(date),note:$("note").value};
- const old=current();
- const {error}=old?await sb.from("records").update(row).eq("id",old.id):await sb.from("records").insert(row);
- if(error)return msg(error.message,1);
- msg("تم الحفظ ✓");load();
+ const status=$("status").value,from=$("date").value,to=$("dateTo").value||from,shift=$("shift").value,note=$("note").value;
+ const work=["present","rest"].includes(status),a=work&&$("cin").value||null,b=work&&$("cout").value||null,id=$("emp").value;
+ if(to<from)return msg("تاريخ النهاية قبل البداية",1);
+ const dates=[];
+ for(let d=new Date(from+"T12:00");dates.length<=31;d.setDate(d.getDate()+1)){
+  const x=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  if(x>to)break;
+  if(from===to||$("weekends").checked||!off(x))dates.push(x);
+ }
+ if(!dates.length)return msg("مفيش أيام شغل في الفترة دي",1);
+ if(dates.length>31)return msg("أقصى حاجة 31 يوم في المرة",1);
+ const find=x=>recs.find(r=>r.employee_id===id&&r.record_date===x);
+ if(from!==to){const n=dates.filter(find).length;if(!confirm(`هتسجل ${dates.length} يوم`+(n?`، منهم ${n} متسجلين وهيتغيروا`:"")+"، تمام؟"))return}
+ for(const date of dates){
+  const ot=calc(status,date,a,b,shift),old=find(date);
+  const row={user_id:user.id,employee_id:id,record_date:date,status,check_in:a,check_out:b,shift,overtime:ot,rate:1.35,overtime_weighted:+(ot*1.35).toFixed(2),is_weekend:off(date),note};
+  const {error}=old?await sb.from("records").update(row).eq("id",old.id):await sb.from("records").insert(row);
+  if(error){await load();return msg(`${date}: ${error.message}`,1)}
+ }
+ $("dateTo").value="";$("weekends").checked=false;
+ msg(dates.length>1?`تم حفظ ${dates.length} يوم ✓`:"تم الحفظ ✓");load();
 };
 $("del").onclick=async()=>{
  const old=current();
