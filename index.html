@@ -126,7 +126,7 @@ function draw(){
   const all=recs.filter(r=>r.employee_id===e.id),m=all.filter(r=>r.record_date.startsWith(month));
   const n=s=>m.filter(r=>r.status===s).length,y=s=>all.filter(r=>r.status===s&&r.record_date.startsWith(year)).length;
   const sum=k=>m.reduce((t,r)=>t+Number(r[k]||0),0).toFixed(2);
-  return `<p><b>${esc(e.name)}</b><br>حضور ${n("present")} · تأخير ${m.filter(late).length} · غياب ${n("absent")}<br>سنوية ${n("leave_annual")} · مرضي ${n("leave_sick")} · عارضة ${n("leave_casual")}<br>إضافي ${sum("overtime")} · بعد ×1.35: ${sum("overtime_weighted")}<br>الباقي: سنوي ${(e.annual_days??30)-y("leave_annual")} من ${e.annual_days??30} · عارضة ${(e.casual_days??7)-y("leave_casual")} من ${e.casual_days??7} · الإجمالي ${(e.annual_days??30)-y("leave_annual")+(e.casual_days??7)-y("leave_casual")}</p>`
+  return `<p><b>${esc(e.name)}</b><br>حضور ${n("present")} · تأخير ${m.filter(late).length} · غياب ${n("absent")}<br>سنوية ${n("leave_annual")} · مرضي ${n("leave_sick")} · عارضة ${n("leave_casual")}<br>ساعات الإضافي ${sum("overtime")}<br>الباقي: سنوي ${(e.annual_days??30)-y("leave_annual")} من ${e.annual_days??30} · عارضة ${(e.casual_days??7)-y("leave_casual")} من ${e.casual_days??7} · الإجمالي ${(e.annual_days??30)-y("leave_annual")+(e.casual_days??7)-y("leave_casual")}</p>`
  }).join("")||"<p>أضف نفسك الأول من «إضافة موظف».</p>";
 }
 $("status").innerHTML=Object.entries(ST).slice(0,6).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")+'<option value="leave">إجازة (قديم)</option>';
@@ -158,7 +158,7 @@ $("rec").onsubmit=async ev=>{
  if(from!==to){const n=dates.filter(find).length;if(!confirm(`هتسجل ${dates.length} يوم`+(n?`، منهم ${n} متسجلين وهيتغيروا`:"")+"، تمام؟"))return}
  for(const date of dates){
   const ot=calc(status,date,a,b,shift),old=find(date);
-  const row={user_id:user.id,employee_id:id,record_date:date,status,check_in:a,check_out:b,shift,overtime:ot,rate:1.35,overtime_weighted:+(ot*1.35).toFixed(2),is_weekend:off(date),note};
+  const row={user_id:user.id,employee_id:id,record_date:date,status,check_in:a,check_out:b,shift,overtime:ot,rate:1,overtime_weighted:ot,is_weekend:off(date),note};
   const {error}=old?await sb.from("records").update(row).eq("id",old.id):await sb.from("records").insert(row);
   if(error){await load();return msg(`${date}: ${error.message}`,1)}
  }
@@ -186,7 +186,7 @@ $("auth").onsubmit=async ev=>{ev.preventDefault();const {error}=await sb.auth.si
 $("signup").onclick=async()=>{const {error}=await sb.auth.signUp(creds());msg(error?error.message:"راجع بريدك لتأكيد الحساب",error)};
 $("out").onclick=()=>sb.auth.signOut();
 $("csv").onclick=()=>{
- const rows=[["التاريخ","الاسم","الحالة","حضور","انصراف","إضافي","الموزون","ملاحظات"],...recs.map(r=>[r.record_date,emps.find(e=>e.id===r.employee_id)?.name,ST[r.status],r.check_in,r.check_out,r.overtime,r.overtime_weighted,r.note])];
+ const rows=[["التاريخ","الاسم","الحالة","حضور","انصراف","ساعات الإضافي","ملاحظات"],...recs.map(r=>[r.record_date,emps.find(e=>e.id===r.employee_id)?.name,ST[r.status],r.check_in,r.check_out,r.overtime,r.note])];
  const a=document.createElement("a");
  a.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(x=>x.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(",")).join("\n")],{type:"text/csv"}));
  a.download="attendance.csv";a.click();
