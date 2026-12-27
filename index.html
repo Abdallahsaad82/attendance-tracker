@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
+<!-- © 2026 عبدالله سعد (Abdallahsaad82). جميع الحقوق محفوظة. -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>سجل الحضور والإجازات والإضافي</title>
@@ -24,6 +25,7 @@ h3{margin:0 0 10px}
 .st{border-radius:12px;padding:10px;text-align:center}.st b.n{color:inherit}
 .g1{background:#dcfce7;color:#15803d}.r1{background:#fee2e2;color:#b91c1c}.b1{background:#dbeafe;color:#1d4ed8}.y1{background:#fef9c3;color:#a16207}
 .s1{background:#cff4ff;color:#0369a1;grid-column:1/-1}
+.qs{display:flex;gap:4px;margin-top:4px}.qs button{background:#e6f4f1;color:#0f766e;padding:8px 2px}
 </style>
 </head>
 <body><main>
@@ -50,8 +52,8 @@ h3{margin:0 0 10px}
 <label>الحالة<select id="status"></select></label>
 <label>ملاحظات<input id="note"></label>
 <label>الوردية<select id="shift"><option value="day">صباحي 8–5</option><option value="evening">مسائي 5م–2ص</option></select></label><span></span>
-<label>حضور<input id="cin" type="time"></label>
-<label>انصراف<input id="cout" type="time"></label>
+<div><label>حضور<input id="cin" type="time"></label><div class="qs"><button type="button" class="q" data-f="cin" data-t="08:00" data-s="day">8 ص</button><button type="button" class="q" data-f="cin" data-t="17:00" data-s="evening">5 م</button></div></div>
+<div><label>انصراف<input id="cout" type="time"></label><div class="qs"><button type="button" class="q" data-f="cout" data-t="17:00" data-s="">5 م</button><button type="button" class="q" data-f="cout" data-t="20:00" data-s="">8 م</button><button type="button" class="q" data-f="cout" data-t="02:00" data-s="">2 ص</button></div></div>
 <button type="button" id="nowIn">حضور دلوقتي</button>
 <button type="button" id="nowOut">انصراف دلوقتي</button>
 </div><p><label>لتسجيل كذا يوم: إلى تاريخ (اختياري)<input id="dateTo" type="date"></label>
@@ -74,6 +76,7 @@ h3{margin:0 0 10px}
 <div class="card"><h3>تقرير الشهر</h3><input id="month" type="month"><div id="report"></div></div>
 <div class="g"><button id="csv">تصدير CSV</button><button id="out">خروج</button></div>
 </div>
+<p style="text-align:center;font-size:12px;color:#52635f">فكرة وتطوير: عبدالله سعد © 2026 – جميع الحقوق محفوظة</p>
 </main>
 <script>
 const sb=supabase.createClient("https://ignmytkzunygbyejxzst.supabase.co","sb_publishable_pYo4o3zdl1xIYGyRANkR9w_dGka6YLw");
@@ -130,6 +133,7 @@ $("status").innerHTML=Object.entries(ST).slice(0,6).map(([k,v])=>`<option value=
 $("date").value=today();$("month").value=today().slice(0,7);
 $("pick").onchange=()=>{const e=emps.find(x=>x.id===$("pick").value)||{};for(const k of ["code","name","title","dept"])$(k).value=e[k]||"";$("annual").value=e.annual_days??30;$("casual").value=e.casual_days??7};
 $("emp").onchange=fill;$("date").onchange=()=>{$("dateTo").value="";fill()};$("month").onchange=draw;
+document.querySelectorAll(".q").forEach(b=>b.onclick=()=>{$(b.dataset.f).value=b.dataset.t;if(b.dataset.s)$("shift").value=b.dataset.s});
 $("nowIn").onclick=()=>{$("dateTo").value="";$("cin").value=nowTime();$("rec").requestSubmit()};
 $("nowOut").onclick=()=>{
  $("dateTo").value="";
