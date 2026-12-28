@@ -26,6 +26,9 @@ h3{margin:0 0 10px}
 .g1{background:#dcfce7;color:#15803d}.r1{background:#fee2e2;color:#b91c1c}.b1{background:#dbeafe;color:#1d4ed8}.y1{background:#fef9c3;color:#a16207}
 .s1{background:#cff4ff;color:#0369a1;grid-column:1/-1}
 .qs{display:flex;gap:4px;margin-top:4px}.qs button{background:#e6f4f1;color:#0f766e;padding:8px 2px}
+#side{position:fixed;top:0;bottom:0;right:0;width:85%;max-width:360px;overflow:auto;background:#fff;box-shadow:0 0 0 100vmax #0008;padding:14px;z-index:9}
+#side p{border-bottom:1px solid #dde5e3;padding:6px 0;margin:0}.st{cursor:pointer}
+.p1{background:#f3e8ff;color:#7e22ce;grid-column:1/-1}
 </style>
 </head>
 <body><main>
@@ -51,6 +54,7 @@ h3{margin:0 0 10px}
 <label>التاريخ<input id="date" type="date" required></label>
 <label>الحالة<select id="status"></select></label>
 <label>ملاحظات<input id="note"></label>
+<label style="grid-column:1/-1"><span><input id="permit" type="checkbox" style="width:auto"> إذن انصراف (خروج بدري بإذن)</span></label>
 <label>الوردية<select id="shift"><option value="day">صباحي 8–5</option><option value="evening">مسائي 5م–2ص</option></select></label><span></span>
 <div><label>حضور<input id="cin" type="time"></label><div class="qs"><button type="button" class="q" data-f="cin" data-t="08:00" data-s="day">8 ص</button><button type="button" class="q" data-f="cin" data-t="17:00" data-s="evening">5 م</button></div></div>
 <div><label>انصراف<input id="cout" type="time"></label><div class="qs"><button type="button" class="q" data-f="cout" data-t="17:00" data-s="">5 م</button><button type="button" class="q" data-f="cout" data-t="20:00" data-s="">8 م</button><button type="button" class="q" data-f="cout" data-t="02:00" data-s="">2 ص</button></div></div>
@@ -78,6 +82,7 @@ h3{margin:0 0 10px}
 </div>
 <p style="text-align:center;font-size:12px;color:#52635f">فكرة وتطوير: عبدالله سعد © 2026 – جميع الحقوق محفوظة</p>
 </main>
+<aside id="side" class="hide"><button id="close">إغلاق ✕</button><div id="list"></div></aside>
 <script>
 const sb=supabase.createClient("https://ignmytkzunygbyejxzst.supabase.co","sb_publishable_pYo4o3zdl1xIYGyRANkR9w_dGka6YLw");
 const $=id=>document.getElementById(id);
@@ -99,12 +104,13 @@ function calc(status,date,a,b,shift){
  return +(m/60).toFixed(2);
 }
 const late=r=>r.status==="present"&&!off(r.record_date)&&r.check_in&&(r.shift==="evening"?(mins(r.check_in)>1020||mins(r.check_in)<720):mins(r.check_in)>480);
+const early=r=>{if(!r.check_out)return 0;let o=mins(r.check_out);const ev=r.shift==="evening";if(ev&&o<720)o+=1440;return +(Math.max(0,(ev?1560:1020)-o)/60).toFixed(2)};
 const current=()=>recs.find(r=>r.employee_id===$("emp").value&&r.record_date===$("date").value);
 function fill(){
  const r=current();
  $("shift").value=r?.shift||recs.find(x=>x.employee_id===$("emp").value)?.shift||"day";
  $("status").value=r?(r.status==="late"?"present":r.status):(off($("date").value)?"rest":"present");
- $("cin").value=r?.check_in?.slice(0,5)||"";$("cout").value=r?.check_out?.slice(0,5)||"";$("note").value=r?.note||"";
+ $("cin").value=r?.check_in?.slice(0,5)||"";$("cout").value=r?.check_out?.slice(0,5)||"";$("note").value=r?.note||"";$("permit").checked=!!r?.permit;
 }
 async function load(){
  const [a,b]=await Promise.all([sb.from("employees").select("*").order("name"),sb.from("records").select("*").order("record_date",{ascending:false})]);
@@ -120,13 +126,13 @@ function draw(){
  const d=recs.filter(r=>r.record_date===today()),c=f=>d.filter(f).length;
  const sum=(a,k)=>a.reduce((t,r)=>t+Number(r[k]||0),0);
  const mo=recs.filter(r=>r.record_date.startsWith($("month").value)),mc=f=>mo.filter(f).length;
- $("stats").innerHTML=[["g1","✔","أيام الحضور في الشهر",mc(r=>r.status==="present")],["y1","◷","أيام التأخير",mc(late)],["b1","★","أيام الإجازة",mc(r=>r.status.startsWith("leave"))],["r1","✖","أيام الغياب",mc(r=>r.status==="absent")],["s1","＋",`ساعات إضافي الشهر (اليوم: ${sum(d,"overtime").toFixed(2)})`,sum(mo,"overtime").toFixed(2)]].map(([k,ic,l,n])=>`<div class="st ${k}"><b class="n">${ic} ${n}</b>${l}</div>`).join("");
+ $("stats").innerHTML=[["g1","✔","أيام الحضور في الشهر",mc(r=>r.status==="present")],["y1","◷","أيام التأخير",mc(late)],["b1","★","أيام الإجازة",mc(r=>r.status.startsWith("leave"))],["r1","✖","أيام الغياب",mc(r=>r.status==="absent")],["p1","↩","أذونات الانصراف",mc(r=>r.permit)],["s1","＋",`ساعات إضافي الشهر (اليوم: ${sum(d,"overtime").toFixed(2)})`,sum(mo,"overtime").toFixed(2)]].map(([k,ic,l,n])=>`<div class="st ${k}" data-k="${k}"><b class="n">${ic} ${n}</b>${l}</div>`).join("");
  const month=$("month").value,year=month.slice(0,4);
  $("report").innerHTML=emps.map(e=>{
   const all=recs.filter(r=>r.employee_id===e.id),m=all.filter(r=>r.record_date.startsWith(month));
   const n=s=>m.filter(r=>r.status===s).length,y=s=>all.filter(r=>r.status===s&&r.record_date.startsWith(year)).length;
   const sum=k=>m.reduce((t,r)=>t+Number(r[k]||0),0).toFixed(2);
-  return `<p><b>${esc(e.name)}</b><br>حضور ${n("present")} · تأخير ${m.filter(late).length} · غياب ${n("absent")}<br>سنوية ${n("leave_annual")} · مرضي ${n("leave_sick")} · عارضة ${n("leave_casual")}<br>ساعات الإضافي ${sum("overtime")}<br>الباقي: سنوي ${(e.annual_days??30)-y("leave_annual")} من ${e.annual_days??30} · عارضة ${(e.casual_days??7)-y("leave_casual")} من ${e.casual_days??7} · الإجمالي ${(e.annual_days??30)-y("leave_annual")+(e.casual_days??7)-y("leave_casual")}</p>`
+  return `<p><b>${esc(e.name)}</b><br>حضور ${n("present")} · تأخير ${m.filter(late).length} · غياب ${n("absent")} · أذونات ${m.filter(r=>r.permit).length}<br>سنوية ${n("leave_annual")} · مرضي ${n("leave_sick")} · عارضة ${n("leave_casual")}<br>ساعات الإضافي ${sum("overtime")}<br>الباقي: سنوي ${(e.annual_days??30)-y("leave_annual")} من ${e.annual_days??30} · عارضة ${(e.casual_days??7)-y("leave_casual")} من ${e.casual_days??7} · الإجمالي ${(e.annual_days??30)-y("leave_annual")+(e.casual_days??7)-y("leave_casual")}</p>`
  }).join("")||"<p>أضف نفسك الأول من «إضافة موظف».</p>";
 }
 $("status").innerHTML=Object.entries(ST).slice(0,6).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")+'<option value="leave">إجازة (قديم)</option>';
@@ -134,6 +140,18 @@ $("date").value=today();$("month").value=today().slice(0,7);
 $("pick").onchange=()=>{const e=emps.find(x=>x.id===$("pick").value)||{};for(const k of ["code","name","title","dept"])$(k).value=e[k]||"";$("annual").value=e.annual_days??30;$("casual").value=e.casual_days??7};
 $("emp").onchange=fill;$("date").onchange=()=>{$("dateTo").value="";fill()};$("month").onchange=draw;
 document.querySelectorAll(".q").forEach(b=>b.onclick=()=>{$(b.dataset.f).value=b.dataset.t;if(b.dataset.s)$("shift").value=b.dataset.s});
+const VIEW={p1:["أذونات الانصراف",r=>r.permit],g1:["أيام الحضور",r=>r.status==="present"],y1:["أيام التأخير",late],b1:["أيام الإجازة",r=>r.status.startsWith("leave")],r1:["أيام الغياب",r=>r.status==="absent"],s1:["أيام الإضافي",r=>Number(r.overtime)>0]};
+$("stats").onclick=ev=>{
+ const k=ev.target.closest(".st")?.dataset.k;if(!k)return;
+ const [title,f]=VIEW[k],m=$("month").value,rows=recs.filter(r=>r.record_date.startsWith(m)&&f(r)).sort((x,y)=>x.record_date.localeCompare(y.record_date));
+ $("list").innerHTML=`<h3>${title} (${rows.length}) · ${m}</h3>`+(rows.map(r=>{
+  const e=emps.find(x=>x.id===r.employee_id),day=new Date(r.record_date+"T12:00").toLocaleDateString("ar-EG",{weekday:"long"});
+  return `<p><b>${day} ${r.record_date}</b><br>${emps.length>1?esc(e?.name)+" · ":""}${ST[r.status]}${r.check_in?` · من ${r.check_in.slice(0,5)}`:""}${r.check_out?` إلى ${r.check_out.slice(0,5)}`:""}${r.permit?` · إذن انصراف${early(r)?` (بدري ${early(r)} س)`:""}`:""}${Number(r.overtime)?` · إضافي ${r.overtime} س`:""}</p>`
+ }).join("")||"<p>مفيش أيام في الشهر ده</p>");
+ $("side").className="";
+};
+$("close").onclick=()=>$("side").className="hide";
+$("out").addEventListener("click",()=>$("side").className="hide");
 $("nowIn").onclick=()=>{$("dateTo").value="";$("cin").value=nowTime();$("rec").requestSubmit()};
 $("nowOut").onclick=()=>{
  $("dateTo").value="";
@@ -143,7 +161,7 @@ $("nowOut").onclick=()=>{
  $("cout").value=nowTime();$("rec").requestSubmit()};
 $("rec").onsubmit=async ev=>{
  ev.preventDefault();
- const status=$("status").value,from=$("date").value,to=$("dateTo").value||from,shift=$("shift").value,note=$("note").value;
+ const status=$("status").value,from=$("date").value,to=$("dateTo").value||from,shift=$("shift").value,note=$("note").value,permit=status==="present"&&$("permit").checked;
  const work=["present","rest"].includes(status),a=work&&$("cin").value||null,b=work&&$("cout").value||null,id=$("emp").value;
  if(to<from)return msg("تاريخ النهاية قبل البداية",1);
  const dates=[];
@@ -158,7 +176,7 @@ $("rec").onsubmit=async ev=>{
  if(from!==to){const n=dates.filter(find).length;if(!confirm(`هتسجل ${dates.length} يوم`+(n?`، منهم ${n} متسجلين وهيتغيروا`:"")+"، تمام؟"))return}
  for(const date of dates){
   const ot=calc(status,date,a,b,shift),old=find(date);
-  const row={user_id:user.id,employee_id:id,record_date:date,status,check_in:a,check_out:b,shift,overtime:ot,rate:1,overtime_weighted:ot,is_weekend:off(date),note};
+  const row={user_id:user.id,employee_id:id,record_date:date,status,check_in:a,check_out:b,shift,overtime:ot,rate:1,overtime_weighted:ot,is_weekend:off(date),note,permit};
   const {error}=old?await sb.from("records").update(row).eq("id",old.id):await sb.from("records").insert(row);
   if(error){await load();return msg(`${date}: ${error.message}`,1)}
  }
@@ -186,7 +204,7 @@ $("auth").onsubmit=async ev=>{ev.preventDefault();const {error}=await sb.auth.si
 $("signup").onclick=async()=>{const {error}=await sb.auth.signUp(creds());msg(error?error.message:"راجع بريدك لتأكيد الحساب",error)};
 $("out").onclick=()=>sb.auth.signOut();
 $("csv").onclick=()=>{
- const rows=[["التاريخ","الاسم","الحالة","حضور","انصراف","ساعات الإضافي","ملاحظات"],...recs.map(r=>[r.record_date,emps.find(e=>e.id===r.employee_id)?.name,ST[r.status],r.check_in,r.check_out,r.overtime,r.note])];
+ const rows=[["التاريخ","الاسم","الحالة","حضور","انصراف","ساعات الإضافي","إذن انصراف","ملاحظات"],...recs.map(r=>[r.record_date,emps.find(e=>e.id===r.employee_id)?.name,ST[r.status],r.check_in,r.check_out,r.overtime,r.permit?"نعم":"",r.note])];
  const a=document.createElement("a");
  a.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(x=>x.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(",")).join("\n")],{type:"text/csv"}));
  a.download="attendance.csv";a.click();
