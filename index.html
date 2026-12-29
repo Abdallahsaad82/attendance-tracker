@@ -42,6 +42,7 @@ h3{margin:0 0 10px}
 <button>دخول</button>
 <button type="button" id="signup">حساب جديد</button>
 </form>
+<div id="wait" class="card hide"><h3>حسابك مستني موافقة المهندس</h3><button id="out2">خروج</button></div>
 <div id="app" class="hide">
 <div class="card head"><div style="float:left;text-align:center;max-width:40%;font-size:13px"><img src="logo.png.jpg" alt="" onerror="this.remove()" style="max-height:56px;max-width:100%;background:#fff;border-radius:8px;padding:6px"><div>الجمعة والسبت<br>راحة أسبوعية</div></div><div style="font-weight:700">BSH Home Appliances LLC</div>
 <h3 style="margin:8px 0">سجل الحضور والانصراف</h3>
@@ -65,6 +66,11 @@ h3{margin:0 0 10px}
 <p><button>حفظ</button></p>
 <button type="button" id="del" style="background:#b91c1c">حذف اليوم ده</button>
 </form>
+<div id="pending" class="card hide"></div>
+<form id="lvForm" class="card"><h3>طلب إجازة / إذن</h3><div class="g">
+<label style="grid-column:1/-1">النوع<select id="lvKind"><option value="leave_annual">إجازة سنوية</option><option value="leave_casual">إجازة عارضة</option><option value="leave_sick">إجازة مرضي</option><option value="permit">إذن انصراف</option></select></label>
+<label>من<input id="lvFrom" type="date" required></label><label>إلى<input id="lvTo" type="date" required></label>
+</div><p><button>إرسال الطلب</button></p><div id="lvList"></div></form>
 <form id="empForm" class="card">
 <h3>إضافة / تعديل موظف</h3>
 <select id="pick"></select>
@@ -78,6 +84,7 @@ h3{margin:0 0 10px}
 </div><p><button>حفظ</button></p>
 </form>
 <div class="card"><h3>تقرير الشهر</h3><input id="month" type="month"><div id="report"></div></div>
+<form id="pwForm" class="card"><h3>تغيير كلمة المرور</h3><input id="newPw" type="password" minlength="6" placeholder="كلمة المرور الجديدة" autocomplete="new-password" required><p><button>تغيير</button></p></form>
 <div class="g"><button id="csv">تصدير CSV</button><button id="out">خروج</button></div>
 </div>
 <p style="text-align:center;font-size:12px;color:#52635f">فكرة وتطوير: عبدالله سعد © 2026 – جميع الحقوق محفوظة</p>
@@ -93,7 +100,7 @@ const today=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth(
 const nowTime=()=>{const d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes())};
 const off=d=>[5,6].includes(new Date(d+"T12:00").getDay());
 const mins=t=>+t.slice(0,2)*60+ +t.slice(3,5);
-let user,emps=[],recs=[];
+let user,emps=[],recs=[],me,members=[],leaves=[];
 let msgTimer;
 function msg(t,bad){$("msg").textContent=t;$("msg").style.color=bad?"#c00":"#0f766e";clearTimeout(msgTimer);if(!bad)msgTimer=setTimeout(()=>$("msg").textContent="",4000)}
 function calc(status,date,a,b,shift){
@@ -110,15 +117,46 @@ function fill(){
  const r=current();
  $("shift").value=r?.shift||recs.find(x=>x.employee_id===$("emp").value)?.shift||"day";
  $("status").value=r?(r.status==="late"?"present":r.status):(off($("date").value)?"rest":"present");
- $("cin").value=r?.check_in?.slice(0,5)||"";$("cout").value=r?.check_out?.slice(0,5)||"";$("note").value=r?.note||"";$("permit").checked=!!r?.permit;
+ $("cin").value=r?.check_in?.slice(0,5)||"";$("cout").value=r?.check_out?.slice(0,5)||"";$("note").value=r?.note||"";const uid=emps.find(e=>e.id===$("emp").value)?.user_id,d=$("date").value;
+ $("permit").checked=!!r?.permit||leaves.some(l=>l.user_id===uid&&l.kind==="permit"&&l.status==="approved"&&d>=l.from_date&&d<=l.to_date);
+}
+ async function gate(){
+ let {data,error}=await sb.from("members").select("*").eq("user_id",user.id).maybeSingle();
+ if(error){msg(error.message,1);return false}
+ if(!data){data={user_id:user.id,email:user.email,name:user.email.split("@")[0]};const x=await sb.from("members").insert(data);if(x.error){msg(x.error.message,1);return false}}
+ me=data;
+ $("app").className=me.approved?"":"hide";$("wait").className=me.approved?"hide":"card";
+ return !!me.approved;
+}
+async function loadTeam(){
+ const [m,l]=await Promise.all([sb.from("members").select("*"),sb.from("leaves").select("*").gte("to_date",today()).order("from_date")]);
+ if(m.error||l.error)return msg((m.error||l.error).message,1);
+ members=m.data;leaves=l.data;
+ const admin=me.role==="admin",who=id=>esc(members.find(x=>x.user_id===id)?.name);
+ const btn=(a,id,t)=>`<button type="button" data-a="${a}" data-id="${id}" style="width:auto;margin:2px">${t}</button>`;
+ const state={pending:"⏳ مستني الموافقة",approved:"✅ اتوافق",rejected:"❌ اترفض"};
+ $("lvList").innerHTML=leaves.filter(x=>x.status!=="rejected"||admin||x.user_id===user.id).map(x=>{
+  const mine=x.user_id===user.id,kind=admin||mine?(x.kind==="permit"?"إذن انصراف":ST[x.kind]):(x.kind==="permit"?"إذن":"إجازة");
+  return `<p><b>${who(x.user_id)}</b> · ${kind}<br>${x.from_date} → ${x.to_date} · ${state[x.status]}<br>${admin&&x.status==="pending"?btn("approved",x.id,"موافقة")+btn("rejected",x.id,"رفض"):""}${mine&&x.status==="pending"?btn("cancel",x.id,"إلغاء الطلب"):""}</p>`}).join("")||"<p>مفيش طلبات جاية</p>";
+ const wait=admin?members.filter(x=>!x.approved):[];
+ $("pending").className=wait.length?"card":"hide";
+ $("pending").innerHTML="<h3>أعضاء جدد</h3>"+wait.map(x=>`<p>${esc(x.email)} ${btn("member",x.user_id,"قبول")}</p>`).join("");
+}
+async function act(ev){
+ const {a,id}=ev.target.dataset;if(!a)return;
+ const q=a==="member"?sb.from("members").update({approved:true}).eq("user_id",id):a==="cancel"?sb.from("leaves").delete().eq("id",id):sb.from("leaves").update({status:a}).eq("id",id);
+ const {error}=await q;if(error)return msg(error.message,1);
+ msg("تم ✓");load();
 }
 async function load(){
+ if(!await gate())return;
+ await loadTeam();
  const [a,b]=await Promise.all([sb.from("employees").select("*").order("name"),sb.from("records").select("*").order("record_date",{ascending:false})]);
  if(a.error||b.error)return msg((a.error||b.error).message,1);
  emps=a.data;recs=b.data;
  const prev=$("emp").value;
  $("emp").innerHTML=emps.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join("");
- if(emps.some(e=>e.id===prev))$("emp").value=prev;
+ const keep=emps.some(e=>e.id===prev)?prev:emps.find(e=>e.user_id===user.id)?.id;if(keep)$("emp").value=keep;
  $("pick").innerHTML='<option value="">+ موظف جديد</option>'+emps.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join("");
  fill();draw();
 }
@@ -176,7 +214,7 @@ $("rec").onsubmit=async ev=>{
  if(from!==to){const n=dates.filter(find).length;if(!confirm(`هتسجل ${dates.length} يوم`+(n?`، منهم ${n} متسجلين وهيتغيروا`:"")+"، تمام؟"))return}
  for(const date of dates){
   const ot=calc(status,date,a,b,shift),old=find(date);
-  const row={user_id:user.id,employee_id:id,record_date:date,status,check_in:a,check_out:b,shift,overtime:ot,rate:1,overtime_weighted:ot,is_weekend:off(date),note,permit};
+  const row={user_id:emps.find(e=>e.id===id)?.user_id||user.id,employee_id:id,record_date:date,status,check_in:a,check_out:b,shift,overtime:ot,rate:1,overtime_weighted:ot,is_weekend:off(date),note,permit};
   const {error}=old?await sb.from("records").update(row).eq("id",old.id):await sb.from("records").insert(row);
   if(error){await load();return msg(`${date}: ${error.message}`,1)}
  }
@@ -193,7 +231,7 @@ $("del").onclick=async()=>{
 };
 $("empForm").onsubmit=async ev=>{
  ev.preventDefault();
- const row={user_id:user.id,code:$("code").value,name:$("name").value,title:$("title").value,dept:$("dept").value,annual_days:+$("annual").value,casual_days:+$("casual").value};
+ const row={user_id:emps.find(e=>e.id===$("pick").value)?.user_id||user.id,code:$("code").value,name:$("name").value,title:$("title").value,dept:$("dept").value,annual_days:+$("annual").value,casual_days:+$("casual").value};
  const id=$("pick").value;
  const {error}=id?await sb.from("employees").update(row).eq("id",id):await sb.from("employees").insert(row);
  if(error)return msg(error.message,1);
@@ -202,14 +240,29 @@ $("empForm").onsubmit=async ev=>{
 const creds=()=>({email:$("email").value,password:$("pass").value});
 $("auth").onsubmit=async ev=>{ev.preventDefault();const {error}=await sb.auth.signInWithPassword(creds());if(error)msg(error.message,1)};
 $("signup").onclick=async()=>{const {error}=await sb.auth.signUp(creds());msg(error?error.message:"راجع بريدك لتأكيد الحساب",error)};
-$("out").onclick=()=>sb.auth.signOut();
+$("out").onclick=$("out2").onclick=()=>sb.auth.signOut();
+$("lvList").onclick=act;$("pending").onclick=act;
+$("lvForm").onsubmit=async ev=>{
+ ev.preventDefault();
+ const from=$("lvFrom").value,to=$("lvTo").value;
+ if(to<from)return msg("تاريخ النهاية قبل البداية",1);
+ const {error}=await sb.from("leaves").insert({user_id:user.id,kind:$("lvKind").value,from_date:from,to_date:to});
+ if(error)return msg(error.message,1);
+ ev.target.reset();msg("تم إرسال الطلب ✓");load();
+};
+$("pwForm").onsubmit=async ev=>{
+ ev.preventDefault();
+ const {error}=await sb.auth.updateUser({password:$("newPw").value});
+ if(error)return msg(error.message,1);
+ ev.target.reset();msg("تم تغيير كلمة المرور ✓");
+};
 $("csv").onclick=()=>{
  const rows=[["التاريخ","الاسم","الحالة","حضور","انصراف","ساعات الإضافي","إذن انصراف","ملاحظات"],...recs.map(r=>[r.record_date,emps.find(e=>e.id===r.employee_id)?.name,ST[r.status],r.check_in,r.check_out,r.overtime,r.permit?"نعم":"",r.note])];
  const a=document.createElement("a");
  a.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(x=>x.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(",")).join("\n")],{type:"text/csv"}));
  a.download="attendance.csv";a.click();
 };
-sb.auth.onAuthStateChange((_,s)=>{user=s?.user;$("auth").className=user?"hide":"card";$("app").className=user?"":"hide";if(user)setTimeout(load,0)});
+sb.auth.onAuthStateChange((_,s)=>{user=s?.user;$("auth").className=user?"hide":"card";$("app").className="hide";$("wait").className="hide";if(user)setTimeout(load,0)});
 </script>
 </body>
 </html>
