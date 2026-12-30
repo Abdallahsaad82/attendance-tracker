@@ -151,6 +151,7 @@ async function act(ev){
 async function load(){
  if(!await gate())return;
  await loadTeam();
+ $("annual").disabled=$("casual").disabled=me.role!=="admin";
  const [a,b]=await Promise.all([sb.from("employees").select("*").order("name"),sb.from("records").select("*").order("record_date",{ascending:false})]);
  if(a.error||b.error)return msg((a.error||b.error).message,1);
  emps=a.data;recs=b.data;
