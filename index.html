@@ -42,7 +42,7 @@ h3{margin:0 0 10px}
 <button>دخول</button>
 <button type="button" id="signup">حساب جديد</button>
 </form>
-<div id="wait" class="card hide"><h3>حسابك مستني موافقة المهندس</h3><button id="out2">خروج</button></div>
+<div id="wait" class="card hide"><h3>في انتظار موافقة التيم ليدر أستاذ مصطفى عبد رب النبي</h3><button id="out2">خروج</button></div>
 <div id="app" class="hide">
 <div class="card head"><div style="float:left;text-align:center;max-width:40%;font-size:13px"><img src="logo.png.jpg" alt="" onerror="this.remove()" style="max-height:56px;max-width:100%;background:#fff;border-radius:8px;padding:6px"><div>الجمعة والسبت<br>راحة أسبوعية</div></div><div style="font-weight:700">BSH Home Appliances LLC</div>
 <h3 style="margin:8px 0">سجل الحضور والانصراف</h3>
@@ -82,6 +82,7 @@ h3{margin:0 0 10px}
 <label>رصيد السنوي<input id="annual" type="number" min="0" value="30" required></label>
 <label>رصيد العارضة<input id="casual" type="number" min="0" value="7" required></label>
 </div><p><button>حفظ</button></p>
+<button type="button" id="delEmp" class="hide" style="background:#b91c1c">حذف الموظف نهائيًا</button>
 </form>
 <div class="card"><h3>تقرير الشهر</h3><input id="month" type="month"><div id="report"></div></div>
 <form id="pwForm" class="card"><h3>تغيير كلمة المرور</h3><input id="newPw" type="password" minlength="6" placeholder="كلمة المرور الجديدة" autocomplete="new-password" required><p><button>تغيير</button></p></form>
@@ -152,6 +153,7 @@ async function load(){
  if(!await gate())return;
  await loadTeam();
  $("annual").disabled=$("casual").disabled=me.role!=="admin";
+ $("delEmp").className=me.role==="admin"?"":"hide";
  const [a,b]=await Promise.all([sb.from("employees").select("*").order("name"),sb.from("records").select("*").order("record_date",{ascending:false})]);
  if(a.error||b.error)return msg((a.error||b.error).message,1);
  emps=a.data;recs=b.data;
@@ -242,6 +244,14 @@ const creds=()=>({email:$("email").value,password:$("pass").value});
 $("auth").onsubmit=async ev=>{ev.preventDefault();const {error}=await sb.auth.signInWithPassword(creds());if(error)msg(error.message,1)};
 $("signup").onclick=async()=>{const {error}=await sb.auth.signUp(creds());msg(error?error.message:"راجع بريدك لتأكيد الحساب",error)};
 $("out").onclick=$("out2").onclick=()=>sb.auth.signOut();
+$("delEmp").onclick=async()=>{
+ const e=emps.find(x=>x.id===$("pick").value);
+ if(!e)return msg("اختار اسم الموظف من القايمة الأول",1);
+ if(!confirm(`تحذف ${e.name} وكل تسجيلاته وحسابه؟ مفيش رجوع`))return;
+ const {error}=await sb.rpc("del_emp",{eid:e.id});
+ if(error)return msg(error.message,1);
+ $("empForm").reset();msg("تم حذف الموظف ✓");load();
+};
 $("lvList").onclick=act;$("pending").onclick=act;
 $("lvForm").onsubmit=async ev=>{
  ev.preventDefault();
