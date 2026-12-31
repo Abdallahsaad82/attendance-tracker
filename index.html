@@ -39,10 +39,11 @@ h3{margin:0 0 10px}
 <h3>تسجيل الدخول</h3>
 <input id="email" type="email" placeholder="البريد الإلكتروني" required>
 <input id="pass" type="password" placeholder="كلمة المرور" minlength="6" required>
+<input id="fullName" placeholder="الاسم رباعي (للحساب الجديد)" autocomplete="name">
 <button>دخول</button>
 <button type="button" id="signup">حساب جديد</button>
 </form>
-<div id="wait" class="card hide"><h3>في انتظار موافقة التيم ليدر أستاذ مصطفى عبد رب النبي</h3><button id="out2">خروج</button></div>
+<div id="wait" class="card hide"><h3 id="waitMsg">أهلاً بيك في فريق البروسيس 🌷 لحظات وتكون معانا</h3><button id="out2">خروج</button></div>
 <div id="app" class="hide">
 <div class="card head"><div style="float:left;text-align:center;max-width:40%;font-size:13px"><img src="logo.png.jpg" alt="" onerror="this.remove()" style="max-height:56px;max-width:100%;background:#fff;border-radius:8px;padding:6px"><div>الجمعة والسبت<br>راحة أسبوعية</div></div><div style="font-weight:700">BSH Home Appliances LLC</div>
 <h3 style="margin:8px 0">سجل الحضور والانصراف</h3>
@@ -124,8 +125,10 @@ function fill(){
  async function gate(){
  let {data,error}=await sb.from("members").select("*").eq("user_id",user.id).maybeSingle();
  if(error){msg(error.message,1);return false}
- if(!data){data={user_id:user.id,email:user.email,name:user.email.split("@")[0]};const x=await sb.from("members").insert(data);if(x.error){msg(x.error.message,1);return false}}
+ if(!data){data={user_id:user.id,email:user.email,name:user.user_metadata?.full_name||user.email.split("@")[0]};const x=await sb.from("members").insert(data);if(x.error){msg(x.error.message,1);return false}}
  me=data;
+ const w=(user.user_metadata?.full_name||"").split(" "),first=/^(عبد|أبو|ابو)$/.test(w[0])?w.slice(0,2).join(" "):w[0];
+ $("waitMsg").textContent=`أهلاً بيك${first?" يا "+first:""} في فريق البروسيس 🌷 لحظات وتكون معانا`;
  $("app").className=me.approved?"":"hide";$("wait").className=me.approved?"hide":"card";
  return !!me.approved;
 }
@@ -141,7 +144,7 @@ async function loadTeam(){
   return `<p><b>${who(x.user_id)}</b> · ${kind}<br>${x.from_date} → ${x.to_date} · ${state[x.status]}<br>${admin&&x.status==="pending"?btn("approved",x.id,"موافقة")+btn("rejected",x.id,"رفض"):""}${mine&&x.status==="pending"?btn("cancel",x.id,"إلغاء الطلب"):""}</p>`}).join("")||"<p>مفيش طلبات جاية</p>";
  const wait=admin?members.filter(x=>!x.approved):[];
  $("pending").className=wait.length?"card":"hide";
- $("pending").innerHTML="<h3>أعضاء جدد</h3>"+wait.map(x=>`<p>${esc(x.email)} ${btn("member",x.user_id,"قبول")}</p>`).join("");
+ $("pending").innerHTML="<h3>أعضاء جدد</h3>"+wait.map(x=>`<p>${esc(x.name)}<br>${esc(x.email)} ${btn("member",x.user_id,"قبول")}</p>`).join("");
 }
 async function act(ev){
  const {a,id}=ev.target.dataset;if(!a)return;
@@ -161,6 +164,7 @@ async function load(){
  $("emp").innerHTML=emps.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join("");
  const keep=emps.some(e=>e.id===prev)?prev:emps.find(e=>e.user_id===user.id)?.id;if(keep)$("emp").value=keep;
  $("pick").innerHTML='<option value="">+ موظف جديد</option>'+emps.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join("");
+ if(!emps.some(e=>e.user_id===user.id)&&!$("name").value)$("name").value=user.user_metadata?.full_name||"";
  fill();draw();
 }
 function draw(){
@@ -242,7 +246,12 @@ $("empForm").onsubmit=async ev=>{
 };
 const creds=()=>({email:$("email").value,password:$("pass").value});
 $("auth").onsubmit=async ev=>{ev.preventDefault();const {error}=await sb.auth.signInWithPassword(creds());if(error)msg(error.message,1)};
-$("signup").onclick=async()=>{const {error}=await sb.auth.signUp(creds());msg(error?error.message:"راجع بريدك لتأكيد الحساب",error)};
+$("signup").onclick=async()=>{
+ const full_name=$("fullName").value.trim().replace(/\s+/g," ");
+ if(full_name.split(" ").length<4)return msg("اكتب اسمك رباعي الأول",1);
+ const {error}=await sb.auth.signUp({...creds(),options:{data:{full_name}}});
+ msg(error?error.message:"تم إنشاء الحساب ✓",error);
+};
 $("out").onclick=$("out2").onclick=()=>sb.auth.signOut();
 $("delEmp").onclick=async()=>{
  const e=emps.find(x=>x.id===$("pick").value);
